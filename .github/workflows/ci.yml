@@ -2,12 +2,13 @@ name: CI
 
 # Every tier — platform-source, this deployment, forks — uses `dev` as its
 # default branch (platform-source's `main` was renamed 2026-09-14; until then
-# this list had never matched it and upstream ran no CI at all).
+# this list had never matched it and upstream ran no CI at all). The public
+# template is the exception: its default branch is `main`, so `main` is listed.
 on:
   pull_request:
-    branches: [dev, test, prod]
+    branches: [main, dev, test, prod]
   push:
-    branches: [dev]
+    branches: [main, dev]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -72,7 +73,7 @@ jobs:
         # ADK_ARTIFACT_BUCKET is empty so tests use InMemoryArtifactService.
         env:
           ADK_ARTIFACT_BUCKET: ""
-          # The startup project guard (v6.19.0 / AIPLA #42) refuses to boot with
+          # The startup project guard (v6.19.0 / fork feedback #42) refuses to boot with
           # no GCP project — correctly, since Firestore/GCS/ADK would target the
           # wrong place. A CI runner has no ADC, so it has no project, and the
           # guard fires at IMPORT time. conftest.py sets the same value, but as a
@@ -129,7 +130,13 @@ jobs:
       # platform-source only (the tooling is itself withheld from the public
       # template, where this step is skipped): the published tree must not
       # import the private tier and must compile without it.
+      #
+      # Gated on the REPOSITORY, not just on the script being present: a private
+      # fork merges private/ down too, and its customer content (client names,
+      # brand assets) is exactly what this check forbids in the PUBLIC export,
+      # so in a fork, which publishes nothing, it can only fail.
       - name: Publish check (public template is sound without private/)
+        if: github.repository == 'sunholo-data/platform-source'
         run: |
           if [ -f private/scripts/publish_public.py ]; then
             python3 private/scripts/publish_public.py check

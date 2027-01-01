@@ -14,6 +14,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { SignInRequired } from "@/components/chat/SignInRequired";
@@ -182,6 +183,7 @@ export default function AnalyticsPage() {
       >
         <input
           className="min-w-[16rem] flex-1 rounded-md border px-3 py-2 text-sm"
+          aria-label="Search sessions"
           placeholder="Search title, owner, or skill…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -251,7 +253,9 @@ export default function AnalyticsPage() {
                     }
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-medium">{r.title || "(untitled)"}</span>
+                      <span className="truncate font-medium" title={r.title || undefined}>
+                        {r.title || "(untitled)"}
+                      </span>
                       <span className="flex shrink-0 items-center gap-1">
                         {r.transcript_lost && (
                           <span className="rounded-full border border-amber-500/50 px-1.5 text-[11px] uppercase text-amber-600 dark:text-amber-400">
@@ -265,7 +269,10 @@ export default function AnalyticsPage() {
                         )}
                       </span>
                     </div>
-                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                    <div
+                      className="mt-0.5 truncate text-xs text-muted-foreground"
+                      title={`${ownerLabel(r)}${r.owner_email && r.owner_name ? ` · ${r.owner_email}` : ""}`}
+                    >
                       {ownerLabel(r)}
                       {r.owner_email && r.owner_name ? ` · ${r.owner_email}` : ""}
                     </div>
@@ -383,7 +390,9 @@ function TimelineToolRow({ item }: { item: Extract<TimelineItem, { kind: "tool" 
         aria-expanded={hasDetail ? open : undefined}
       >
         <WrenchIcon />
-        <span className="flex-1 truncate font-mono text-[11px] text-foreground/80">{item.name}</span>
+        <span className="flex-1 truncate font-mono text-xs text-foreground/80" title={item.name}>
+          {item.name}
+        </span>
         <StatusDot status={item.status} />
         {item.ts ? (
           <time
@@ -452,66 +461,56 @@ function TraceView({ trace }: { trace: Trace }) {
         </div>
       )}
 
-      <div className="flex items-center gap-1" role="tablist" aria-label="Trace view">
-        {(["timeline", "raw"] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={view === v}
-            onClick={() => setView(v)}
-            className={
-              "rounded-md px-2 py-1 text-xs " +
-              (view === v ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")
-            }
-          >
-            {v === "timeline" ? `Timeline (${timeline.length})` : "Raw JSON"}
-          </button>
-        ))}
-      </div>
-
-      {view === "raw" ? (
-        <div className="rounded-md border">
-          <div className="flex items-center justify-between border-b px-2 py-1">
-            <span className="text-[11px] font-medium uppercase text-muted-foreground/60">
-              Full trace payload
-            </span>
-            <CopyButton text={JSON.stringify(trace, null, 2)} />
-          </div>
-          <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap break-words p-2 font-mono text-[11px] leading-relaxed text-foreground/80">
-            {JSON.stringify(trace, null, 2)}
-          </pre>
-        </div>
-      ) : timeline.length === 0 ? (
-        <Note>
-          {trace.transcript_available === false ? "Transcript unavailable (see above)." : "No activity in this session."}
-        </Note>
-      ) : (
-        <ul className="flex flex-col gap-1.5">
-          {timeline.map((item) => {
-            if (item.kind === "message") return <TimelineMessageRow key={item.key} item={item} />;
-            if (item.kind === "tool") return <TimelineToolRow key={item.key} item={item} />;
-            return (
-              <li key={item.key} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground">
-                <ArrowIcon />
-                <span className="min-w-0 flex-1 truncate">
-                  {item.mode === "suggest" ? "Suggested " : "Delegated to "}
-                  <span className="font-medium text-foreground/80">{item.targetDisplay}</span>
+      <Tabs value={view} onValueChange={(v) => setView(v as "timeline" | "raw")} className="space-y-3">
+        <TabsList variant="pill" aria-label="Trace view">
+          <TabsTrigger value="timeline">Timeline ({timeline.length})</TabsTrigger>
+          <TabsTrigger value="raw">Raw JSON</TabsTrigger>
+        </TabsList>
+        <TabsContent value={view} tabIndex={-1} className="flex flex-col gap-3">
+          {view === "raw" ? (
+            <div className="rounded-md border">
+              <div className="flex items-center justify-between border-b px-2 py-1">
+                <span className="text-[11px] font-medium uppercase text-muted-foreground/60">
+                  Full trace payload
                 </span>
-                {item.ts ? (
-                  <time
-                    dateTime={new Date(item.ts).toISOString()}
-                    title={fmt.dateTime(item.ts)}
-                    className="shrink-0 tabular-nums text-[11px] text-muted-foreground/70"
-                  >
-                    {clockTime(item.ts, fmt)}
-                  </time>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                <CopyButton text={JSON.stringify(trace, null, 2)} />
+              </div>
+              <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap break-words p-2 font-mono text-[11px] leading-relaxed text-foreground/80">
+                {JSON.stringify(trace, null, 2)}
+              </pre>
+            </div>
+          ) : timeline.length === 0 ? (
+            <Note>
+              {trace.transcript_available === false ? "Transcript unavailable (see above)." : "No activity in this session."}
+            </Note>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {timeline.map((item) => {
+                if (item.kind === "message") return <TimelineMessageRow key={item.key} item={item} />;
+                if (item.kind === "tool") return <TimelineToolRow key={item.key} item={item} />;
+                return (
+                  <li key={item.key} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground">
+                    <ArrowIcon />
+                    <span className="min-w-0 flex-1 truncate">
+                      {item.mode === "suggest" ? "Suggested " : "Delegated to "}
+                      <span className="font-medium text-foreground/80">{item.targetDisplay}</span>
+                    </span>
+                    {item.ts ? (
+                      <time
+                        dateTime={new Date(item.ts).toISOString()}
+                        title={fmt.dateTime(item.ts)}
+                        className="shrink-0 tabular-nums text-[11px] text-muted-foreground/70"
+                      >
+                        {clockTime(item.ts, fmt)}
+                      </time>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

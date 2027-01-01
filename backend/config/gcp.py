@@ -103,7 +103,7 @@ def check_startup_project(*, local_mode: bool) -> str:
     """Validate the resolved GCP project at boot. Returns it, or raises.
 
     Replaces a guard that was both **brand-anchored and fail-open** (v6.19.0,
-    AIPLA #42): it compared the resolved project against a hardcoded
+    fork feedback #42): it compared the resolved project against a hardcoded
     ``your-project-id`` prefix and only logged a ``STARTUP WARNING``. That is
     backwards on both counts — it fired on every correctly-configured fork, and
     stayed quiet when the project was genuinely wrong, which is the case it

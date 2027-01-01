@@ -39,7 +39,17 @@ COLLECTION = "mcp_servers"
 # MUST stay in sync with the catalog in scripts/seed_mcp_servers.py — the
 # unit test pins template declarations to this set, and the seed script
 # references it as the source of truth for "what can I seed".
-_TEMPLATE_SEEDABLE_SERVER_IDS = {"ext-apps-map", "toolbox", "toolbox-bq", "maps-grounding-lite", "browser"}
+_TEMPLATE_SEEDABLE_SERVER_IDS = {
+    "ext-apps-map",
+    "toolbox",
+    "toolbox-bq",
+    "maps-grounding-lite",
+    "browser",
+    "google-drive",
+    "google-calendar",
+    "google-gmail",
+    "google-sheets",
+}
 
 # Fork hook: a deployment that seeds its OWN mcp_servers rows (its own tooling,
 # not scripts/seed_mcp_servers.py) lists those ids, one per line (# comments
@@ -57,6 +67,33 @@ def _fork_seedable_server_ids(path: Path = FORK_SEEDABLE_SERVERS_FILE) -> set[st
 
 
 KNOWN_SEEDABLE_SERVER_IDS = _TEMPLATE_SEEDABLE_SERVER_IDS | _fork_seedable_server_ids()
+
+# Servers a skill may use only where the env has enabled them. The env var's
+# PRESENCE is the flag — cloudbuild mounts it only when the feature is switched
+# on (GOOGLE_OAUTH_CLIENT_ID only under _ENABLE_GOOGLE_DRIVE=true),
+# the same convention as platform_seed's provider gate. A skill declaring a
+# disabled server is not seeded, so the post-seed check must not demand its row.
+GATED_SERVER_ENVS = {"google-drive": "GOOGLE_OAUTH_CLIENT_ID"}
+
+
+# Google Workspace servers are gated per PRODUCT on top of that: a server is
+# enabled only when one of the env's GOOGLE_WORKSPACE_PRODUCTS uses it
+# (integrations.google_oauth.products). Google Drive stays on with the bare flag.
+GOOGLE_PRODUCT_SERVERS = frozenset({"google-drive", "google-calendar", "google-gmail", "google-sheets"})
+
+
+def disabled_servers(server_ids: list[str]) -> list[str]:
+    """The gated servers in ``server_ids`` that this env has not enabled."""
+    from integrations.google_oauth import products
+
+    disabled: list[str] = []
+    for sid in server_ids:
+        if sid in GATED_SERVER_ENVS and not os.environ.get(GATED_SERVER_ENVS[sid]):
+            disabled.append(sid)
+        elif sid in GOOGLE_PRODUCT_SERVERS and not products.server_enabled(sid):
+            disabled.append(sid)
+    return disabled
+
 
 # Servers whose URL is loopback IN EVERY ENV by design (in-service sidecars
 # sharing the instance's network namespace). A loopback URL on any OTHER
@@ -119,6 +156,8 @@ def verify_mcp_registry(templates_root: Path, *, deployed: bool | None = None) -
     cache: dict[str, dict[str, Any] | None] = {}
 
     for skill, server_ids in declared.items():
+        if disabled_servers(server_ids):
+            continue  # not seeded in this env (platform_seed skips it) — nothing to satisfy
         for sid in server_ids:
             if sid not in cache:
                 try:

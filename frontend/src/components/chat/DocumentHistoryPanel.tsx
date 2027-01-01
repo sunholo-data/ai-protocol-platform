@@ -111,7 +111,7 @@ function SessionRow({ session, isActive, isOwner, onClick, onRename, onDelete }:
       ].join(" ")}
     >
       <button onClick={onClick} className="min-w-0 flex-1 text-left">
-        <div className="font-medium truncate">{initialTitle}</div>
+        <div className="font-medium truncate" title={initialTitle}>{initialTitle}</div>
         <div className="text-xs text-muted-foreground mt-0.5">
           {time} · {session.turn_count} turn{session.turn_count !== 1 ? "s" : ""}
         </div>

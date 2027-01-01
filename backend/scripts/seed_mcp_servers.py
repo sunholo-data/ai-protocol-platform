@@ -2,11 +2,12 @@
 
 Idempotent: re-running with the same args is safe (uses set with merge=False so
 the document is replaced, not appended). Reads optional URL overrides from
-flags so the same script seeds local-dev (localhost:3001) and deployed
-(Cloud Run sidecar URL) without code changes.
+flags so the same catalog seeds a deployed env (Cloud Run URL) and the
+LOCAL_MODE in-memory store (loopback defaults, via ``seed_local``).
 
 Usage:
-    # Local dev (default env: dev — points at localhost:3001/mcp)
+    # The shared DEV project's Firestore (default --env dev). This is a REAL,
+    # shared env — not "local". For local work use `make dev-local` instead.
     uv run python scripts/seed_mcp_servers.py
 
     # A DEPLOYED env (issue #14: test had never been seeded because this
@@ -17,6 +18,10 @@ Usage:
 
     # Dry run
     uv run python scripts/seed_mcp_servers.py --env test --dry-run
+
+    # LOCAL_MODE needs no run at all: `make dev-local` seeds this catalog into
+    # its in-memory Firestore at boot (seed_local below). Testing a branch
+    # never requires writing to a shared env's registry.
 
 The seeded server is then activated per-skill by adding its id to the
 SkillConfig's tool_configs.mcp.servers list (handled by seed_skills.py
@@ -210,6 +215,89 @@ def seed_maps_grounding(*, dry_run: bool = False) -> None:
     print(f"Seeded mcp_servers/maps-grounding-lite: url={MAPS_GROUNDING_URL}")
 
 
+# Google Workspace — Google's hosted per-product MCP servers (Drive, Calendar,
+# Gmail, Sheets), called with the REQUESTING user's own OAuth token (auth.mode), never a
+# shared credential: Google's own ACLs then scope every result to that person.
+# See docs/design/v6.44.0/google-drive-per-user-oauth.md and
+# docs/design/v6.46.0/google-workspace-read-write.md.
+#
+# Each row's `tool_filter` lists every tool any product may use on that server.
+# The registry intersects it with the products THIS env enables
+# (integrations.google_oauth.products), so a row can never widen them: an env
+# that enables only `drive` gets Drive's four read tools from this same row.
+GOOGLE_DRIVE_URL = "https://drivemcp.googleapis.com/mcp/v1"
+
+
+def _google_row(server_id: str, name: str, docs: str, tags: list[str]) -> dict:
+    from integrations.google_oauth import products
+
+    tools: list[str] = []
+    for product in products.PRODUCTS.values():
+        if product.server_id == server_id:
+            tools.extend(t for t in product.tools if t not in tools)
+    return {
+        "name": name,
+        "url": products.SERVER_URLS[server_id],
+        "transport": "http",  # streamable HTTP
+        "headers": {},
+        "auth": {"mode": "per_user_google_oauth"},
+        "tool_filter": tools,
+        "source_repo": docs,
+        "operated_by": "google",
+        "tags": [*tags, "per-user"],
+    }
+
+
+GOOGLE_SERVER_ROWS = {
+    "google-drive": _google_row(
+        "google-drive",
+        "Google Drive (per-user)",
+        "https://developers.google.com/workspace/drive/api/guides/configure-mcp-server",
+        ["drive", "documents", "search"],
+    ),
+    "google-calendar": _google_row(
+        "google-calendar",
+        "Google Calendar (per-user)",
+        "https://developers.google.com/workspace/guides/configure-mcp-servers",
+        ["calendar", "scheduling"],
+    ),
+    "google-gmail": _google_row(
+        "google-gmail",
+        "Gmail (per-user)",
+        "https://developers.google.com/workspace/guides/configure-mcp-servers",
+        ["gmail", "email"],
+    ),
+    "google-sheets": _google_row(
+        "google-sheets",
+        "Google Sheets (per-user)",
+        "https://developers.google.com/workspace/sheets/api/guides/configure-mcp-server",
+        ["sheets", "spreadsheets"],
+    ),
+}
+GOOGLE_DRIVE_CONFIG = GOOGLE_SERVER_ROWS["google-drive"]
+
+
+def seed_google_workspace(*, dry_run: bool = False) -> None:
+    """Seed the Google Workspace rows.
+
+    Like Maps Grounding Lite: Google endpoints, identical in every env. Harmless
+    on their own — a skill uses one only when it declares the server, the
+    registry exposes only the enabled products' tools, and each call needs the
+    caller's connected grant.
+    """
+    for server_id, row in GOOGLE_SERVER_ROWS.items():
+        if dry_run:
+            print(f"[dry-run] would write mcp_servers/{server_id}: url={row['url']}")
+            continue
+        fs.set_document(COLLECTION, server_id, row)
+        print(f"Seeded mcp_servers/{server_id}: url={row['url']}")
+
+
+def seed_google_drive(*, dry_run: bool = False) -> None:
+    """Kept for callers of the v6.44.0 name: seeds every Google Workspace row."""
+    seed_google_workspace(dry_run=dry_run)
+
+
 def seed_ext_apps_map(url: str | None, *, dry_run: bool = False) -> None:
     """Seed ext-apps-map. ``url`` None means 'no explicit URL given'.
 
@@ -308,6 +396,51 @@ def seed_browser(url: str | None, *, dry_run: bool = False) -> None:
     print(f"Seeded mcp_servers/browser: url={url}")
 
 
+def seed_catalog(url: str | None = None, browser_url: str | None = None, *, dry_run: bool = False) -> None:
+    """Write every server this script knows into the bound Firestore.
+
+    THE one list of seedable servers: ``main`` (a deployed env) and
+    ``seed_local`` (LOCAL_MODE boot) both call it, so a server added here
+    reaches local dev with no extra step. Keep it in sync with
+    ``admin.mcp_registry_check.KNOWN_SEEDABLE_SERVER_IDS``.
+    """
+    print(f"seed_mcp_servers: ext-apps-map url = {url or '(preserve existing / local default)'}")
+    seed_ext_apps_map(url, dry_run=dry_run)
+    # The Toolbox sidecar's URL is loopback in every env (see TOOLBOX_CONFIG),
+    # so it is deliberately NOT affected by --url / --public-url — those exist to
+    # re-target ext-apps-map at a deployed service.
+    seed_toolbox(dry_run=dry_run)
+    seed_toolbox_bq(dry_run=dry_run)
+    # Google-operated endpoint, same URL in every env — like the Toolbox rows it
+    # is unaffected by --url / --public-url.
+    seed_maps_grounding(dry_run=dry_run)
+    # Per-env URL like ext-apps-map, so it preserves rather than clobbers.
+    print(f"seed_mcp_servers: browser url = {browser_url or '(preserve existing)'}")
+    seed_browser(browser_url, dry_run=dry_run)
+    # Google's hosted Workspace MCP servers, same URLs everywhere; each call
+    # needs the caller's own connected grant. In seed_catalog (not main) so
+    # LOCAL_MODE gets the rows too.
+    seed_google_workspace(dry_run=dry_run)
+
+
+def seed_local() -> None:
+    """Seed the catalog into the LOCAL_MODE in-memory Firestore (backend boot).
+
+    Called from ``db.local_fixture.seed_local_templates`` so ``make dev-local``
+    has the same ``mcp_servers/`` rows a deployed env gets, without anyone
+    writing to a shared env's Firestore to try a branch. Refuses outside
+    LOCAL_MODE: with LOCAL_MODE off ``db.firestore`` is a REAL project.
+    """
+    from config.local_mode import is_local_mode
+
+    if not is_local_mode():
+        raise RuntimeError("seed_local() is LOCAL_MODE-only — use `--env <env>` for a real project")
+    global fs
+    from db import firestore as fs
+
+    seed_catalog()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -366,19 +499,7 @@ def main() -> None:
     # existing ext-apps-map URL rather than downgrade it to the localhost default.
     url = args.public_url or args.url
     print(f"seed_mcp_servers: env = {args.env} ({project_for_env(args.env)})")
-    print(f"seed_mcp_servers: ext-apps-map url = {url or '(preserve existing / local default)'}")
-    seed_ext_apps_map(url, dry_run=args.dry_run)
-    # The Toolbox sidecar's URL is loopback in every env (see TOOLBOX_CONFIG),
-    # so it is deliberately NOT affected by --url / --public-url — those exist to
-    # re-target ext-apps-map at a deployed service.
-    seed_toolbox(dry_run=args.dry_run)
-    seed_toolbox_bq(dry_run=args.dry_run)
-    # Google-operated endpoint, same URL in every env — like the Toolbox rows it
-    # is unaffected by --url / --public-url.
-    seed_maps_grounding(dry_run=args.dry_run)
-    # Per-env URL like ext-apps-map, so it preserves rather than clobbers.
-    print(f"seed_mcp_servers: browser url = {args.browser_url or '(preserve existing)'}")
-    seed_browser(args.browser_url, dry_run=args.dry_run)
+    seed_catalog(url, args.browser_url, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

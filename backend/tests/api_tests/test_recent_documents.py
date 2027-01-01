@@ -82,7 +82,7 @@ def test_recent_is_not_captured_as_a_document_id(client: TestClient):
 
 def test_ranks_by_latest_conversation_then_library_arrival(client: TestClient):
     sessions = [
-        _session("s-new", ["doc-b"], datetime(2026, 10, 19, tzinfo=UTC), title="Compare EDP and LEAP"),
+        _session("s-new", ["doc-b"], datetime(2026, 10, 19, tzinfo=UTC), title="Compare Orion and LEAP"),
         _session("s-old", ["doc-a", "doc-b"], datetime(2026, 10, 10, tzinfo=UTC)),
     ]
     docs = {"doc-a": _doc("doc-a"), "doc-b": _doc("doc-b")}
@@ -97,7 +97,7 @@ def test_ranks_by_latest_conversation_then_library_arrival(client: TestClient):
     rows = resp.json()["documents"]
     assert [r["id"] for r in rows] == ["doc-b", "doc-c", "doc-a"]
     assert rows[0]["lastSessionId"] == "s-new"
-    assert rows[0]["lastSessionTitle"] == "Compare EDP and LEAP"
+    assert rows[0]["lastSessionTitle"] == "Compare Orion and LEAP"
     assert rows[1]["lastSessionId"] is None
 
 

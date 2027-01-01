@@ -17,6 +17,7 @@
 import { useCallback, useState } from "react";
 
 import { fetchWithAuth } from "@/lib/apiClient";
+import { Button } from "@/components/ui/button";
 
 interface SkillRow {
   skillId: string;
@@ -116,13 +117,15 @@ export function EffectiveAccessPanel({ domain }: { domain: string }) {
           aria-label="User email to inspect"
           className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1.5 text-sm"
         />
-        <button
+        <Button
           type="submit"
-          disabled={!email.trim() || state.kind === "loading"}
-          className="rounded border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50"
+          disabled={!email.trim()}
+          pending={state.kind === "loading"}
+          pendingLabel="Checking…"
+          className="h-8 rounded px-3 font-normal"
         >
-          {state.kind === "loading" ? "Checking…" : "Check"}
-        </button>
+          Check
+        </Button>
       </form>
 
       {state.kind === "error" && (

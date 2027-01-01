@@ -7,7 +7,7 @@
 **Dependencies**: None  
 **Created**: 2026-05-21  
 **Last Updated**: 2026-06-05  
-**Source items**: #10 #15 #17 #18 #24 (CPH Uni AIPLA upstream feedback)
+**Source items**: #10 #15 #17 #18 #24 (education-fork upstream feedback)
 
 ## Implementation Status (audit 2026-06-05)
 
@@ -27,7 +27,7 @@ the template should have documented or prevented.
 **Item #10 — Anchored regex matchers in tests**
 
 `frontend/src/app/group/__tests__/page.test.tsx` line 183 uses `/^join$/i` to find the
-"Join" button. Any rebrand of the button text (AIPLA used "Tilslut / Join") breaks this
+"Join" button. Any rebrand of the button text (the education fork used "Tilslut / Join") breaks this
 test with an opaque `Unable to find an accessible element with the role "button" and name
 matching /^join$/i`. The error names the regex, not the missing element, making it
 non-obvious that the rebrand is the cause.
@@ -35,7 +35,7 @@ non-obvious that the rebrand is the cause.
 **Item #15 — Skill-invoke endpoint not discoverable**
 
 A first-time fork author working from the README, WORKSHOP.md, and CLAUDE.md cannot
-determine the correct endpoint for invoking a skill. They must read source. The AIPLA
+determine the correct endpoint for invoking a skill. They must read source. The education fork
 sprint spent real time guessing paths (`/api/skills/<name>/invoke`,
 `/v6/skill/.../stream`) before finding `POST /api/skill/{skill_id}/stream`. Additionally:
 
@@ -55,7 +55,7 @@ requires it; nothing populates it; nothing reads it.
 **Item #18 — `frontend/Dockerfile` silently drops undeclared `NEXT_PUBLIC_*` ARGs**
 
 `frontend/Dockerfile` has a hardcoded list of `ARG NEXT_PUBLIC_*` declarations. Docker
-silently ignores `--build-arg` values for ARGs not declared in the Dockerfile. AIPLA
+silently ignores `--build-arg` values for ARGs not declared in the Dockerfile. The education fork
 added `NEXT_PUBLIC_AUTH_MODE=anonymous_group_id` to the `FIREBASE_ENV` secret and passed
 it as `--build-arg`, but it was never declared in the Dockerfile — so Next.js saw
 `undefined`, `process.env.NEXT_PUBLIC_AUTH_MODE` evaluated to `"anonymous_group_id"`
@@ -66,7 +66,7 @@ button to render despite being conditionally suppressed in source.
 
 The template advertises a four-protocol stack (Agent Skills + AG-UI + A2UI + MCP/MCP Apps)
 but ships no local reference for any of them. Every fork re-fetches from external sites or
-relies on training-data memory. AIPLA hit spec-accuracy issues when writing the Boldkast
+relies on training-data memory. The education fork hit spec-accuracy issues when writing the Boldkast
 MCP App design doc: claims about CSP shape and postMessage envelope were informed by
 stale training data.
 
@@ -246,7 +246,7 @@ process above, with the "silent drop" behavior called out explicitly.
 
 ### Item #24 — `agent-protocols` project skill
 
-Port the AIPLA fork's `.claude/skills/agent-protocols/` to the template. The skill:
+Port the education fork's `.claude/skills/agent-protocols/` to the template. The skill:
 
 - Vendors each spec under `references/` (~225 KB total):
   - `a2ui-v0.10-protocol.md` — A2UI spec
@@ -280,7 +280,7 @@ Add to CLAUDE.md "Project Skills" section:
 | 5 | Remove `/gcs_config` dead plumbing from Dockerfile + cloudbuild.yaml (#17) | 1h |
 | 6 | Add ARG documentation comment to `frontend/Dockerfile`; add missing ARGs (#18) | 1h |
 | 7 | Write/update `docs/ops/secrets.md` with three-step NEXT_PUBLIC_ process (#18) | 0.5h |
-| 8 | Port `agent-protocols` skill from AIPLA; add CLAUDE.md entry (#24) | 2h |
+| 8 | Port `agent-protocols` skill from the education fork; add CLAUDE.md entry (#24) | 2h |
 
 **Total: ~7.5h ≈ 1d**
 

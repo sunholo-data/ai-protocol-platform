@@ -72,7 +72,7 @@ export function subscribeToAuthState(
  * audiences CONCURRENTLY — e.g. staff on Firebase and end-users on group
  * codes, against a backend that ACLs some endpoints for both.
  *
- * That fork shape is where this footgun lives (AIPLA #33/#34): with only a
+ * That fork shape is where this footgun lives (fork feedback #33/#34): with only a
  * mode-dispatching `getIdToken()` and no way to say which audience a call is
  * for, a module author picks one helper for the whole file and silently
  * breaks the other role — a 401 on an endpoint the caller was entitled to.

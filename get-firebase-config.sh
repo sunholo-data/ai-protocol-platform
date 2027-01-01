@@ -31,7 +31,7 @@ DOCKER_ARGS="$DOCKER_ARGS --build-arg SKIP_QUALITY_CHECKS=false"
 # script pass it as --build-arg, and STILL get `undefined` at Next.js
 # runtime because frontend/Dockerfile didn't have a matching ARG/ENV pair.
 # The build succeeded; the feature shipped wrong-but-running. (See
-# template-dx-hardening.md #18 for the original AIPLA incident — the
+# template-dx-hardening.md #18 for the original education-fork incident — the
 # anonymous-group sign-in button rendered despite being conditionally
 # suppressed because NEXT_PUBLIC_AUTH_MODE was silently dropped.)
 #

@@ -17,6 +17,9 @@ import {
   type ProjectDocument,
   type ProjectSearchStatus,
 } from "@/hooks/useProjects";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useConfirm } from "@/components/ui/confirm";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { navigateTo, useOptionalRouter } from "@/lib/useOptionalRouter";
 import type { Skill, WelcomeConfig } from "@/types/skill";
@@ -65,7 +68,7 @@ function useSkillLibrary(skillId: string | null): SharedLibrary | null {
 /**
  * A project's home (projects design §6.2): its name, instructions and default
  * assistant; its documents; and the chats that belong to it — explicit ones
- * and derived ones ("used EDP.pdf"). App navigation, so ordinary React; the
+ * and derived ones ("used Orion.pdf"). App navigation, so ordinary React; the
  * protocols-first rule governs agent output, not this.
  */
 
@@ -86,9 +89,9 @@ export function ProjectSettings({ projectId, uid }: { projectId: string; uid: st
   if (status === "loading" && !project) {
     return (
       <div role="status" aria-label="Loading project" className="mx-auto max-w-3xl space-y-4 px-4 py-6 md:px-6">
-        <div className="h-8 w-64 animate-pulse rounded bg-muted" />
-        <div className="h-24 animate-pulse rounded bg-muted" />
-        <div className="h-40 animate-pulse rounded bg-muted/60" />
+        <Skeleton className="h-8 w-64 rounded" />
+        <Skeleton className="h-24 rounded" />
+        <Skeleton className="h-40 rounded bg-muted/60" />
       </div>
     );
   }
@@ -125,7 +128,6 @@ export function ProjectSettings({ projectId, uid }: { projectId: string; uid: st
 }
 
 function ProjectSettingsLoaded({ project, uid, onPoll }: { project: Project; uid: string; onPoll: () => void }) {
-  const router = useOptionalRouter();
   const { skills } = useUserSkills(uid);
   const chatHref = useProjectChatHref(uid);
   const library = useSkillLibrary(project.defaultSkillId ?? skills[0]?.skillId ?? null);
@@ -142,13 +144,13 @@ function ProjectSettingsLoaded({ project, uid, onPoll }: { project: Project; uid
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<{ kind: "status" | "alert"; text: string } | null>(null);
 
-  /** Open a document in a chat in this project (this page has no workbench). */
-  function openDocument(doc: ProjectDocument) {
+  /** Where a document opens: a chat in this project (this page has no workbench). */
+  function documentHref(doc: ProjectDocument): string | null {
     const target = chatHref(project);
-    if (!target) return;
+    if (!target) return null;
     const [base] = target.split("?");
     const qs = new URLSearchParams({ doc: doc.id, docName: doc.originalFilename, docFormat: doc.sourceFormat || "", project: project.id });
-    navigateTo(router, `${base}?${qs.toString()}`);
+    return `${base}?${qs.toString()}`;
   }
 
   // The upload itself adds the file to this project (projectId below); a file
@@ -255,7 +257,7 @@ function ProjectSettingsLoaded({ project, uid, onPoll }: { project: Project; uid
             {notice.text}
           </p>
         )}
-        <ProjectDocuments docs={docs} projectId={project.id} onOpen={openDocument} onAdd={() => setAdding(true)} />
+        <ProjectDocuments docs={docs} projectId={project.id} hrefFor={documentHref} onAdd={() => setAdding(true)} />
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground">New files are saved to your library and added to this project as each one finishes. Folders keep their structure in your library.</p>
           <div className="rounded-lg border border-dashed">
@@ -339,11 +341,18 @@ export function ProjectSearchLine({ search, onPoll }: { search: ProjectSearchSta
 
 function DeleteProject({ project }: { project: Project }) {
   const router = useOptionalRouter();
-  const [confirming, setConfirming] = useState(false);
+  const confirm = useConfirm();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function confirmDelete() {
+  async function startDelete() {
+    const ok = await confirm({
+      title: "Delete project?",
+      description: `Delete ‘${project.name}’? Your documents and chats are kept. What the assistant remembers from this project's chats is deleted.`,
+      confirmLabel: "Delete project",
+      destructive: true,
+    });
+    if (!ok) return;
     setDeleting(true);
     setError(null);
     const r = await deleteProject(project.id);
@@ -360,49 +369,14 @@ function DeleteProject({ project }: { project: Project }) {
       <h2 id="project-delete-heading" className="text-base font-semibold text-foreground">
         Delete project
       </h2>
-      {!confirming ? (
-        <>
-          <p className="text-sm text-muted-foreground">Your documents and chats are kept.</p>
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className="rounded border border-destructive/40 px-3 py-1 text-sm text-destructive hover:bg-destructive/10"
-          >
-            Delete project…
-          </button>
-        </>
-      ) : (
-        <div role="alertdialog" aria-label="Delete project?" className="space-y-2 text-sm">
-          <p className="text-foreground">
-            Delete &lsquo;{project.name}&rsquo;? Your documents and chats are kept. What the assistant remembers from this project&apos;s chats is deleted.
-          </p>
-          {error && (
-            <p role="alert" className="text-destructive">
-              {error}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => void confirmDelete()}
-              disabled={deleting}
-              className="rounded border border-destructive/40 px-3 py-1 text-destructive hover:bg-destructive/10 disabled:opacity-50"
-            >
-              {deleting ? "Deleting…" : "Delete project"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setConfirming(false);
-                setError(null);
-              }}
-              disabled={deleting}
-              className="rounded border px-3 py-1 text-muted-foreground hover:bg-accent disabled:opacity-50"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
+      <p className="text-sm text-muted-foreground">Your documents and chats are kept.</p>
+      <Button variant="destructive-outline" size="sm" pending={deleting} pendingLabel="Deleting…" onClick={() => void startDelete()}>
+        Delete project…
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
       )}
     </section>
   );
@@ -411,21 +385,21 @@ function DeleteProject({ project }: { project: Project }) {
 function ProjectDocuments({
   docs,
   projectId,
-  onOpen,
+  hrefFor,
   onAdd,
 }: {
   docs: ReturnType<typeof useProjectDocuments>;
   projectId: string;
-  onOpen: (doc: ProjectDocument) => void;
+  hrefFor: (doc: ProjectDocument) => string | null;
   onAdd: () => void;
 }) {
   if (docs.status === "loading" && docs.documents.length === 0) {
     return (
-      <ul role="status" aria-label="Loading documents" className="space-y-2">
+      <div role="status" aria-label="Loading documents" className="space-y-2">
         {[0, 1, 2].map((i) => (
-          <li key={i} className="h-9 animate-pulse rounded-md bg-muted/50" />
+          <Skeleton key={i} className="h-9 bg-muted/50" />
         ))}
-      </ul>
+      </div>
     );
   }
   if (docs.status === "error" && docs.documents.length === 0) {
@@ -448,12 +422,23 @@ function ProjectDocuments({
       </div>
     );
   }
+  const failedCount = docs.documents.filter((d) => d.parseStatus === "failed").length;
   return (
     <>
+      {failedCount > 0 && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+        >
+          {failedCount === 1
+            ? "1 document couldn't be read and won't be searched. Retry below or re-upload an intact copy."
+            : `${failedCount} documents couldn't be read and won't be searched. Retry below or re-upload intact copies.`}
+        </div>
+      )}
       <ul className="divide-y rounded-md border" aria-label="Project documents">
         {docs.documents.map((d) => (
           <li key={d.id}>
-            <ProjectDocumentRow projectId={projectId} doc={d} onOpen={onOpen} />
+            <ProjectDocumentRow projectId={projectId} doc={d} href={hrefFor(d)} />
           </li>
         ))}
       </ul>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 /**
  * Google Sign-In button. When signed out, clicking opens a Google popup;
@@ -78,18 +79,15 @@ export function SignInButton() {
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <button
-        type="button"
+      <Button
+        variant="primary"
         onClick={handleSignIn}
-        disabled={busy}
+        pending={busy}
+        pendingLabel="Signing in…"
         data-testid="sign-in-button"
-        className={cn(
-          "inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm",
-          "font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50",
-        )}
       >
-        {busy ? "Signing in…" : "Sign in with Google"}
-      </button>
+        Sign in with Google
+      </Button>
       {error && (
         <span
           className="text-xs text-red-600"

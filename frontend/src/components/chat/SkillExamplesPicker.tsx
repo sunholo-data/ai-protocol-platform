@@ -6,6 +6,7 @@ import type { RecentDocument, RecentDocumentsStatus } from "@/hooks/useRecentDoc
 import { cn } from "@/lib/utils";
 import { useFormat } from "@/i18n";
 import { DocumentThumbnail } from "@/components/document/DocumentThumbnail";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface SkillExamplesPickerProps {
   examples: ExampleDocument[];
@@ -217,7 +218,7 @@ export function SkillExamplesPicker({
           <button
             type="button"
             onClick={onUploadOwn}
-            className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground transition-colors hover:text-primary"
+            className="font-mono text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:text-primary"
           >
             Or upload your own document ↑
           </button>
@@ -320,12 +321,12 @@ function RecentDocuments({
 function RecentSkeleton({ isCanvas }: { isCanvas: boolean }) {
   return (
     <div role="status" aria-label="Loading your recent documents" className="space-y-3">
-      <div className="h-4 w-48 animate-pulse rounded bg-muted" />
-      <ul className={cardGrid(isCanvas)}>
+      <Skeleton className="h-4 w-48 rounded" />
+      <div className={cardGrid(isCanvas)}>
         {[0, 1, 2].map((i) => (
-          <li key={i} className="aspect-[3/4] animate-pulse rounded-lg border border-border bg-muted/50" />
+          <Skeleton key={i} className="aspect-[3/4] rounded-lg border border-border bg-muted/50" />
         ))}
-      </ul>
+      </div>
     </div>
   );
 }

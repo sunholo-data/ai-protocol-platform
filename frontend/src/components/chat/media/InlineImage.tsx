@@ -53,7 +53,7 @@ export function InlineImage({ src, alt }: InlineImageProps) {
         role="img"
         aria-label={alt ? `Loading ${alt}` : "Loading media"}
         aria-busy="true"
-        className="my-2 block h-48 w-full max-w-sm animate-pulse rounded border border-border bg-muted"
+        className="my-2 block h-48 w-full max-w-sm rounded border border-border bg-muted motion-safe:animate-pulse"
       />
     );
   }

@@ -8,9 +8,10 @@
 // optional, the original shown greyed as the placeholder. The instructions stay
 // on the original tab: one instruction serves every language.
 
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { languageName } from "@/components/settings/LanguageSwitch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SOURCE_LOCALE, useT } from "@/i18n";
 import { useUserLocale } from "@/i18n/userLocale";
 import type { SkillLocaleField, SkillLocales } from "@/types/skill";
@@ -39,86 +40,47 @@ export function SkillLanguageTabs({ base, locales, onLocalesChange, children }: 
   const t = useT("SkillLanguages");
   const { locales: offered } = useUserLocale();
   const [active, setActive] = useState(ORIGINAL);
-  const idBase = useId();
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const translated = offered.filter((l) => l !== SOURCE_LOCALE);
   if (offered.length < 2 || translated.length === 0) return <>{children}</>;
 
   const tabs = [ORIGINAL, ...translated];
-  const tabId = (tag: string) => `${idBase}-tab-${tag || "original"}`;
-  const panelId = (tag: string) => `${idBase}-panel-${tag || "original"}`;
+  // Radix wants a non-empty value per tab; the original is "" elsewhere.
+  const key = (tag: string) => tag || "original";
   // A tab for a language the deployment no longer offers can't stay selected.
   const current = tabs.includes(active) ? active : ORIGINAL;
 
-  // Arrow keys move between tabs and select (WAI-ARIA tabs, automatic activation).
-  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const last = tabs.length - 1;
-    const next =
-      e.key === "ArrowRight" ? (index === last ? 0 : index + 1)
-      : e.key === "ArrowLeft" ? (index === 0 ? last : index - 1)
-      : e.key === "Home" ? 0
-      : e.key === "End" ? last
-      : null;
-    if (next === null) return;
-    e.preventDefault();
-    setActive(tabs[next]);
-    tabRefs.current[next]?.focus();
-  };
-
   return (
-    <div>
-      <div role="tablist" aria-label={t("tablistLabel")} className="flex flex-wrap gap-1 border-b px-4 pt-3">
-        {tabs.map((tag, i) => {
-          const selected = tag === current;
+    <Tabs value={key(current)} onValueChange={(v) => setActive(v === "original" ? ORIGINAL : v)}>
+      <TabsList aria-label={t("tablistLabel")} className="flex-wrap px-4 pt-3">
+        {tabs.map((tag) => {
           const filled = tag !== ORIGINAL && Boolean(locales?.[tag]);
           return (
-            <button
-              key={tag || "original"}
-              ref={(el) => {
-                tabRefs.current[i] = el;
-              }}
-              type="button"
-              role="tab"
-              id={tabId(tag)}
-              aria-selected={selected}
-              aria-controls={panelId(tag)}
-              tabIndex={selected ? 0 : -1}
-              lang={tag || undefined}
-              onClick={() => setActive(tag)}
-              onKeyDown={(e) => onKeyDown(e, i)}
-              className={
-                "-mb-px min-h-[44px] rounded-t-[var(--radius)] border-b-2 px-3 text-sm md:min-h-[36px] " +
-                (selected
-                  ? "border-primary font-medium text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground")
-              }
-            >
+            <TabsTrigger key={key(tag)} value={key(tag)} lang={tag || undefined}>
               {tag === ORIGINAL ? t("original") : languageName(tag)}
               {/* A dot marks a language that has any translation. */}
               {filled && <span aria-hidden className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle" />}
-            </button>
+            </TabsTrigger>
           );
         })}
-      </div>
+      </TabsList>
 
-      <div role="tabpanel" id={panelId(ORIGINAL)} aria-labelledby={tabId(ORIGINAL)} hidden={current !== ORIGINAL}>
+      {/* The original editor stays mounted so its state survives switching tabs. */}
+      <TabsContent value={key(ORIGINAL)} forceMount hidden={current !== ORIGINAL}>
         {children}
-      </div>
+      </TabsContent>
 
       {translated.map((tag) => (
-        <div key={tag} role="tabpanel" id={panelId(tag)} aria-labelledby={tabId(tag)} hidden={current !== tag}>
-          {current === tag && (
-            <LocaleFields
-              tag={tag}
-              base={base}
-              values={locales?.[tag] ?? {}}
-              onChange={(field, value) => onLocalesChange(setLocaleField(locales, tag, field, value))}
-            />
-          )}
-        </div>
+        <TabsContent key={tag} value={tag}>
+          <LocaleFields
+            tag={tag}
+            base={base}
+            values={locales?.[tag] ?? {}}
+            onChange={(field, value) => onLocalesChange(setLocaleField(locales, tag, field, value))}
+          />
+        </TabsContent>
       ))}
-    </div>
+    </Tabs>
   );
 }
 

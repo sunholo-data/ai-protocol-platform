@@ -91,10 +91,10 @@ describe("folder rename", () => {
   it("a GitHub-synced folder offers no rename and says why", async () => {
     const user = userEvent.setup();
     const docs: Folder = { id: "f-docs", name: "docs", userId: "u1", docCount: 4, parsedCount: 4 };
-    const syncedBy = { prefix: "docs", projectId: "p1", projectName: "AIPLA", repo: "example-org/app" };
+    const syncedBy = { kind: "github" as const, prefix: "docs", projectId: "p1", projectName: "Alpha", repo: "example-org/app" };
     renderFolder(docs, { syncedBy });
     expect(
-      screen.getByRole("img", { name: "Synced from GitHub (example-org/app) into AIPLA · can't be renamed" }),
+      screen.getByRole("img", { name: "Synced from GitHub (example-org/app) into Alpha · can't be renamed" }),
     ).toBeInTheDocument();
     await openFolderMenu(user);
     await screen.findByRole("menuitem", { name: "Delete" });
@@ -104,7 +104,7 @@ describe("folder rename", () => {
   it("a subfolder of a synced folder can't be renamed either, without repeating the badge", async () => {
     const user = userEvent.setup();
     const sub: Folder = { id: "f-sub", name: "docs/design", userId: "u1", docCount: 1, parsedCount: 1 };
-    const syncedBy = { prefix: "docs", projectId: "p1", projectName: "AIPLA", repo: "example-org/app" };
+    const syncedBy = { kind: "github" as const, prefix: "docs", projectId: "p1", projectName: "Alpha", repo: "example-org/app" };
     renderFolder(sub, { syncedBy, label: "design" });
     expect(screen.queryByTestId("folder-synced-badge")).toBeNull();
     await openFolderMenu(user);

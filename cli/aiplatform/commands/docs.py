@@ -223,6 +223,7 @@ def _guess_content_type(path: Path) -> str:
     ext = path.suffix.lower()
     mapping = {
         ".pdf": "application/pdf",
+        ".doc": "application/msword",
         ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

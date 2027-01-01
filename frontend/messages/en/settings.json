@@ -65,5 +65,41 @@
     "revokeLabel": "Revoke {name}",
     "revoke": "Revoke…",
     "tryAgain": "Try again"
+  },
+  "GoogleDriveConnection": {
+    "sectionTitle": "Google account",
+    "sectionBody": "Connect your own Google account so the assistant can use your Google Workspace with your own access.",
+    "title": "Google account",
+    "body": "The assistant only sees what you can already open in Google. Which products it may use is listed below.",
+    "permissionsLink": "Google Account permissions",
+    "permissionsLinkEnd": ".",
+    "loadFailed": "Couldn't load your Google connection.",
+    "tryAgain": "Try again",
+    "checking": "Checking your Google connection…",
+    "connectedAs": "Connected as",
+    "notConnected": "Not connected.",
+    "disconnect": "Disconnect",
+    "disconnecting": "Disconnecting…",
+    "connect": "Connect Google",
+    "reconnect": "Reconnect Google",
+    "opening": "Opening Google…",
+    "productsLabel": "Google products",
+    "productOn": "On",
+    "productMissing": "Not granted — reconnect to add"
+  },
+  "GoogleFileChoices": {
+    "title": "Files you've decided about",
+    "body": "Google keeps an “always allow” for up to 90 days and doesn't let anyone remove it early. Blocking a file stops the assistant using it at all.",
+    "allowedUntil": "Always allowed until {date}",
+    "expired": "Was allowed until {date}; Google asks again",
+    "blocked": "Blocked",
+    "block": "Block",
+    "unblock": "Unblock",
+    "saving": "Saving…",
+    "untitled": "Untitled file",
+    "loadFailed": "Couldn't load your Google file choices.",
+    "tryAgain": "Try again",
+    "blockFailed": "Couldn't block that file. Please try again.",
+    "unblockFailed": "Couldn't unblock that file. Please try again."
   }
 }

@@ -240,7 +240,7 @@ async def create_project(
         instructions: Optional standing instructions for chats in the project,
             only if the user gave some.
         documents: Optional comma-separated filenames (or parts of filenames) of
-            the user's documents to put in it, e.g. "EDP PPA, LEAP contract".
+            the user's documents to put in it, e.g. "Orion PPA, LEAP contract".
             Pass them exactly as the user said them. Do not look documents up
             first, and never choose between similar files or turn one name into
             several yourself: this tool resolves names and tells you when to

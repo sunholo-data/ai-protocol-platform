@@ -122,6 +122,23 @@ async def get_current_user(request: Request) -> User:
     if not token:
         raise HTTPException(status_code=401, detail="Missing bearer token")
 
+    # Coexistence mode: routes that depend on `firebase_auth.get_current_user`
+    # directly (e.g. to reject anonymous-group tokens) must still accept OIDC
+    # JWTs issued by `OIDC_ISSUER` when configured.
+    from auth.oidc_auth import get_configured_oidc_issuer, oidc_get_current_user
+
+    configured_oidc_issuer = get_configured_oidc_issuer()
+    if configured_oidc_issuer:
+        import jwt as pyjwt
+
+        try:
+            unverified = pyjwt.decode(token, options={"verify_signature": False})
+            iss = unverified.get("iss")
+        except pyjwt.InvalidTokenError:
+            iss = None
+        if isinstance(iss, str) and iss.rstrip("/") == configured_oidc_issuer:
+            return await oidc_get_current_user(request, token)
+
     try:
         decoded = fb_auth.verify_id_token(token)
     except fb_auth.ExpiredIdTokenError as exc:

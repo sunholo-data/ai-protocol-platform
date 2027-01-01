@@ -14,6 +14,7 @@
 
 import { useState } from "react";
 import { fetchWithAuth } from "@/lib/apiClient";
+import { Button } from "@/components/ui/button";
 
 export type CompactionSettings = {
   enabled?: boolean | null;
@@ -244,13 +245,9 @@ export function CompactionSettingsSection({
 
       <div className="mt-4 flex items-center justify-end gap-3">
         {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
-        <button
-          onClick={save}
-          disabled={busy || blocked}
-          className="rounded-md border px-3 py-2 text-sm hover:bg-muted/40 disabled:opacity-50"
-        >
-          {busy ? "Saving…" : "Save compaction settings"}
-        </button>
+        <Button onClick={save} disabled={blocked} pending={busy} pendingLabel="Saving…" className="px-3 font-normal">
+          Save compaction settings
+        </Button>
       </div>
     </section>
   );

@@ -62,6 +62,9 @@ class ModelChoiceResponse(BaseModel):
     # The registry id each tier or id runs as under this deployment's policy,
     # so the menu can hide a level that would run exactly like Auto.
     resolved: dict[str, str]
+    # Every registry id this deployment may run, whatever `offered` says:
+    # Skill Studio filters its model picker by it.
+    allowed: list[str] = []
 
 
 def label_for(ref: str) -> str:
@@ -99,4 +102,5 @@ async def model_choice_menu(user: User = Depends(get_current_user)) -> ModelChoi
         models=[ChoiceModel(**vars(m)) for m in model_choice.available_models()],
         labels={ref: label_for(ref) for ref in refs},
         resolved={ref: (entry_for(ref).id if entry_for(ref) else ref) for ref in refs},
+        allowed=model_choice.runnable_ids(),
     )

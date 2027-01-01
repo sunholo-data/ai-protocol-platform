@@ -5,12 +5,17 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from adk.tool_availability import offered_catalog
 from adk.tools import catalog_tool_names, known_tool_names
 from protocols.tools_route import router
 
 app = FastAPI()
 app.include_router(router)
 client = TestClient(app)
+
+
+def _offered() -> set[str]:
+    return {e["name"] for e in offered_catalog()}
 
 
 class TestGetTools:
@@ -63,7 +68,7 @@ class TestCallerFilteredCatalog:
         ):
             response = client.get("/api/tools", headers={"Authorization": "Bearer t"})
         assert response.status_code == 200
-        assert {t["name"] for t in response.json()["tools"]} == allowed & set(catalog_tool_names())
+        assert {t["name"] for t in response.json()["tools"]} == allowed & _offered()
 
     def test_bad_credentials_fall_back_to_the_public_catalog(self):
         from unittest.mock import AsyncMock, patch
@@ -73,4 +78,32 @@ class TestCallerFilteredCatalog:
         with patch("auth.get_current_user", AsyncMock(side_effect=HTTPException(status_code=401))):
             response = client.get("/api/tools", headers={"Authorization": "Bearer nope"})
         assert response.status_code == 200
-        assert {t["name"] for t in response.json()["tools"]} == set(catalog_tool_names())
+        assert {t["name"] for t in response.json()["tools"]} == _offered()
+
+
+class TestDeploymentAvailability:
+    """The route serves what THIS deployment offers (adk/tool_availability.py):
+    a pack it hasn't enabled, or a service it doesn't run, never reaches the
+    picker — docs/design/template/template-tool-availability.md."""
+
+    def test_packs_off_hides_pack_tools(self, monkeypatch):
+        monkeypatch.delenv("LOCAL_MODE", raising=False)
+        monkeypatch.setenv("TOOL_PACKS", "")
+        names = {t["name"] for t in client.get("/api/tools").json()["tools"]}
+        assert "extract_ppa_clauses" not in names
+        assert "google_search" in names
+
+    def test_enabled_pack_is_listed(self, monkeypatch):
+        monkeypatch.setenv("TOOL_PACKS", "energy")
+        names = {t["name"] for t in client.get("/api/tools").json()["tools"]}
+        assert {"extract_ppa_clauses", "compare_ppa_contracts", "map_ppa_obligations"} <= names
+
+    def test_tool_hide_drops_a_core_tool(self, monkeypatch):
+        monkeypatch.setenv("TOOL_HIDE", "google_search")
+        names = {t["name"] for t in client.get("/api/tools").json()["tools"]}
+        assert "google_search" not in names
+
+    def test_availability_fields_stay_server_side(self, monkeypatch):
+        monkeypatch.setenv("TOOL_PACKS", "*")
+        for tool in client.get("/api/tools").json()["tools"]:
+            assert set(tool) == {"name", "label", "description", "category"}

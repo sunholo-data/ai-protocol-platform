@@ -40,6 +40,7 @@ from auth.group_id_auth import (
     GroupRevoked,
     InvalidGroupToken,
 )
+from auth.oidc_auth import get_configured_oidc_issuer, oidc_get_current_user
 from auth.permissions import ToolPermissionDenied, can_use_tool
 from auth.tailnet_auth import AUTH_MODE as _TAILNET_AUTH_MODE
 from auth.tailnet_auth import MACHINE_AUTH_MODE as _MACHINE_AUTH_MODE
@@ -49,30 +50,32 @@ from config.local_mode import is_local_mode
 logger = logging.getLogger(__name__)
 
 
-def _peek_token_auth_mode(token: str) -> str | None:
-    """Inspect unverified JWT claims to decide which verifier to run.
-
-    Returns the ``auth_mode`` claim string (e.g. "anonymous_group_id")
-    if present, otherwise ``None`` (likely a Firebase token, or
-    malformed — let the Firebase verifier handle the final decision).
+def _peek_token_claims(token: str) -> tuple[str | None, str | None]:
+    """Inspect unverified JWT claims (`auth_mode`, `iss`) to route to the right verifier.
 
     UNVERIFIED is safe HERE because:
-      - We don't trust the claim — it just routes to the right
-        verifier. The verifier then enforces the signature.
-      - A forged claim ``auth_mode=anonymous_group_id`` will be
-        rejected by group_id_auth's HS256-signature check.
-      - A token shaped to look like Firebase (no auth_mode claim)
-        falls through to the Firebase verifier which enforces RS256
-        + Google-issued signature.
+      - We don't trust either claim — we only pick which verifier runs.
+        The chosen verifier enforces the cryptographic signature and never
+        falls back to another verifier on failure.
+      - A forged `auth_mode=anonymous_group_id` is rejected by group_id_auth's HS256 check.
+      - A forged `iss=<OIDC_ISSUER>` is rejected by oidc_auth's JWKS RS256/ES256/EdDSA check.
+      - Everything else falls through to Firebase's RS256 + Google-issued check.
     """
     try:
-        # We only read the unauthenticated `auth_mode` claim to ROUTE to
-        # the right verifier. The verifier then enforces the signature.
         unverified = jwt.decode(token, options={"verify_signature": False})
     except jwt.InvalidTokenError:
-        return None
+        return None, None
     mode = unverified.get("auth_mode")
-    return mode if isinstance(mode, str) else None
+    iss = unverified.get("iss")
+    return (
+        mode if isinstance(mode, str) else None,
+        iss.rstrip("/") if isinstance(iss, str) else None,
+    )
+
+
+def _peek_token_auth_mode(token: str) -> str | None:
+    mode, _ = _peek_token_claims(token)
+    return mode
 
 
 async def _group_auth_get_current_user(request: Request, token: str) -> User:
@@ -116,7 +119,7 @@ def _operator_domains() -> frozenset[str]:
     the only safe default is none, and every deployment declares its own.
 
     This used to default to this deployment's own domains, with the template
-    sanitizer rewriting the literal on the way out (v6.19.0, AIPLA #42 — a fork
+    sanitizer rewriting the literal on the way out (v6.19.0, fork feedback #42 — a fork
     that switched on the domain gate would otherwise trust *our* staff domain).
     TEMPLATE-INVERT M3 removed that: publish-time rewriting cannot survive the
     upstream/downstream inversion, because the same tracked path would hold
@@ -195,7 +198,7 @@ def _enforce_verified_email(user: User) -> None:
     address, e.g. a colleague's ``@example.com``; until the mailbox owner
     clicks the link the token says ``email_verified: false``. Everything
     downstream trusts ``user.email`` (the domain allowlist, admin roles,
-    Severa's caller scoping), so an unverified email must never get that far.
+    timesheet tools' caller scoping), so an unverified email must never get that far.
     Independent of ``AUTH_REQUIRE_KNOWN_DOMAIN``: the hole is the identity, not
     the domain. Google sign-in is always verified, so real users are unaffected.
     Firebase callers ONLY: the hole is Firebase self sign-up. LOCAL_MODE, group-id
@@ -289,12 +292,16 @@ async def _resolve_user(request: Request) -> User:
         # forks can demo without Firebase.
 
     # Token-shape dispatch.
-    mode = _peek_token_auth_mode(token)
+    mode, iss = _peek_token_claims(token)
     if mode == _GROUP_AUTH_MODE:
         return await _group_auth_get_current_user(request, token)
 
+    configured_oidc_issuer = get_configured_oidc_issuer()
+    if configured_oidc_issuer and iss == configured_oidc_issuer:
+        return await oidc_get_current_user(request, token)
+
     if is_local_mode():
-        # LOCAL_MODE and the token is neither the stub nor a group JWT:
+        # LOCAL_MODE and the token is neither the stub nor a group/OIDC JWT:
         # fall through to the stub's 401 message for consistent error UX.
         from auth.local_mode_stub import get_current_user_local_mode
 

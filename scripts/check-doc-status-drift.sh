@@ -14,21 +14,21 @@
 # 1.1.14 and 1.1.60 are both known to be used twice).
 #
 # Deployment-agnostic: DESIGN_ROOT is the tree to scan and ITEM_RE is the
-# numbering scheme its SEQUENCE.md tables use. The defaults are this
-# deployment's (docs/design/aipla, 1.1.NN); a fork with v6.X.Y numbering sets
-# ITEM_RE='[0-9]+\.[0-9]+\.[0-9]+' and DESIGN_ROOT=docs/design.
+# numbering scheme its SEQUENCE.md tables use. A fork
+# with its own tree or numbering sets both, e.g. DESIGN_ROOT=docs/design/mine
+# ITEM_RE='1\.1\.[0-9]{1,3}'.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-DESIGN_ROOT="${DESIGN_ROOT:-docs/design/aipla}"
-ITEM_RE="${ITEM_RE:-1\.1\.[0-9]{1,3}}"
+DESIGN_ROOT="${DESIGN_ROOT:-docs/design}"
+ITEM_RE="${ITEM_RE:-[0-9]+\.[0-9]+\.[0-9]+}"
 export DESIGN_ROOT ITEM_RE
 
 python3 - <<'PY'
 import os, pathlib, re, subprocess
 
-DESIGN_ROOT = os.environ.get("DESIGN_ROOT", "docs/design/aipla")
-ITEM_RE = os.environ.get("ITEM_RE", r"1\.1\.[0-9]{1,3}")
+DESIGN_ROOT = os.environ.get("DESIGN_ROOT", "docs/design")
+ITEM_RE = os.environ.get("ITEM_RE", r"[0-9]+\.[0-9]+\.[0-9]+")
 
 mapping = {}
 for seq in pathlib.Path(DESIGN_ROOT).rglob("SEQUENCE.md"):

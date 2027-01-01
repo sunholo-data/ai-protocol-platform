@@ -1,6 +1,6 @@
 # cloudbuild.promote.yaml — build-once artifact promotion (copy-by-digest).
 #
-# v6.20.0, AIPLA #46/#47. Runs in the TARGET project. Promotes a released
+# v6.20.0, fork feedback #46/#47. Runs in the TARGET project. Promotes a released
 # ${_VERSION} from ${_SOURCE_PROJECT} by COPYING the tested backend + toolbox
 # images (no rebuild — bit-identical to what passed the source env's CI gate)
 # and rebuilding ONLY the frontend from the same tagged source with the
@@ -39,7 +39,7 @@
 #   * The copy below is a NO-OP HERE (source and destination resolve to the
 #     same repo) and needs NO cross-project artifactregistry.reader grant. The
 #     step is kept because it is what makes the pipeline correct for a fork
-#     with per-env registries (AIPLA's `aipla-<env>-2026/cphu/…` shape), and
+#     with per-env registries (the education fork's `<project>-<env>/<org>/…` shape), and
 #     because the digest-equality assertion is the thing that proves a
 #     promotion promoted. Set the two substitutions to the same value here.
 #   * What actually moves an env forward in THIS topology is the deploy step
@@ -102,6 +102,9 @@ substitutions:
   _PLATFORM_OWNER_EMAIL: ''
   _AUTH_OPERATOR_DOMAINS: ''
   _ENTSOE_PROJECT: ''
+  _BILLING_EXPORT_TABLE: ''
+  _TOOL_PACKS: ''
+  _TOOL_HIDE: ''
   _MODEL_RESIDENCY_POLICY: 'unrestricted'
   _SLOW_STREAM_PROBE_ENABLED: 'false'
   _COMPACTION_SECOND_PASS: ''
@@ -124,6 +127,14 @@ substitutions:
   # A promotion NEVER creates a service. Both guards in deploy-run-service.sh
   # stay armed; this one is the one that matters here.
   _ALLOW_NEW_SERVICE: 'false'
+  # Per-user Google Drive OAuth: see cloudbuild.yaml. Inherited from
+  # _SPEC_SOURCE_TRIGGER when set; flip per env only once its four secrets exist.
+  _ENABLE_GOOGLE_DRIVE: 'false'
+  _GOOGLE_DRIVE_SECRETS: 'GOOGLE_OAUTH_CLIENT_ID=GOOGLE_OAUTH_CLIENT_ID:latest,GOOGLE_OAUTH_CLIENT_SECRET=GOOGLE_OAUTH_CLIENT_SECRET:latest,GOOGLE_OAUTH_STATE_SECRET=GOOGLE_OAUTH_STATE_SECRET:latest,GOOGLE_TOKEN_ENC_KEY=GOOGLE_TOKEN_ENC_KEY:latest'
+  # Google products on that connection (drive, drive_write, calendar, gmail_read,
+  # sheets):
+  # see cloudbuild.yaml. Empty = drive only. Inherited like the switch above.
+  _GOOGLE_WORKSPACE_PRODUCTS: ''
 
 tags: ['${_TARGET_PROJECT}', '${_SERVICE_NAME}', 'promote']
 
@@ -160,7 +171,7 @@ steps:
   # --- Backend + Toolbox: COPY the tested images by digest (no rebuild) ---
   # `crane`, not `gcloud artifacts docker images copy` — that command DOES NOT
   # EXIST (verified against SDK 557.0.0: the gcloud subcommand only offers
-  # delete/describe/get-operation/list/list-vulnerabilities/scan). AIPLA's
+  # delete/describe/get-operation/list/list-vulnerabilities/scan). The education fork's
   # promote pipeline referenced it, sat committed and reviewed for six weeks,
   # and failed on its first real run for exactly this reason. `crane copy`
   # moves bytes registry-to-registry by digest without pulling layers to
@@ -223,6 +234,9 @@ steps:
           "_PLATFORM_OWNER_EMAIL": "${_PLATFORM_OWNER_EMAIL}",
           "_AUTH_OPERATOR_DOMAINS": "${_AUTH_OPERATOR_DOMAINS}",
           "_ENTSOE_PROJECT": "${_ENTSOE_PROJECT}",
+          "_BILLING_EXPORT_TABLE": "${_BILLING_EXPORT_TABLE}",
+          "_TOOL_PACKS": "${_TOOL_PACKS}",
+          "_TOOL_HIDE": "${_TOOL_HIDE}",
           "_VERTEX_AI_SEARCH_DATASTORE_ID": "${_VERTEX_AI_SEARCH_DATASTORE_ID}",
           "_VERTEX_AI_SEARCH_PROJECT": "${_VERTEX_AI_SEARCH_PROJECT}",
           "_VERTEX_AI_SEARCH_LOCATION": "${_VERTEX_AI_SEARCH_LOCATION}",
@@ -255,7 +269,10 @@ steps:
           "_ENABLE_TELEGRAM": "${_ENABLE_TELEGRAM}",
           "_ENABLE_WHATSAPP": "${_ENABLE_WHATSAPP}",
           "_ENABLE_EMAIL": "${_ENABLE_EMAIL}",
-          "_ALLOW_NEW_SERVICE": "${_ALLOW_NEW_SERVICE}"
+          "_ALLOW_NEW_SERVICE": "${_ALLOW_NEW_SERVICE}",
+          "_ENABLE_GOOGLE_DRIVE": "${_ENABLE_GOOGLE_DRIVE}",
+          "_GOOGLE_DRIVE_SECRETS": "${_GOOGLE_DRIVE_SECRETS}",
+          "_GOOGLE_WORKSPACE_PRODUCTS": "${_GOOGLE_WORKSPACE_PRODUCTS}"
         }
         JSON
         echo '{}' > /workspace/spec_inherited.json
@@ -369,9 +386,20 @@ steps:
     entrypoint: 'node'
     args: ['scripts/user-guide/bundle.mjs']
 
+  # Interface catalogs, for the same reason: frontend/src/i18n/generated/catalog.json
+  # is gitignored build output the message layer imports, so a UI rebuilt from
+  # the tag without it fails tsc (TS2307). Missing here until v6.65.3 — the
+  # v6.65.2 prod promotion died at build-frontend on exactly that. See the
+  # bundle-i18n step in cloudbuild.yaml.
+  - name: 'node:22-slim'
+    id: 'bundle-i18n'
+    waitFor: ['-']
+    entrypoint: 'node'
+    args: ['scripts/i18n/bundle.mjs']
+
   - name: 'gcr.io/cloud-builders/docker'
     id: 'build-frontend'
-    waitFor: ['get-firebase-config', 'resolve-spec-config', 'bundle-user-guide']
+    waitFor: ['get-firebase-config', 'resolve-spec-config', 'bundle-user-guide', 'bundle-i18n']
     entrypoint: 'bash'
     args:
       - '-c'

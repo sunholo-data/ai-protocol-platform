@@ -17,6 +17,7 @@
 
 import { useCallback, useState } from "react";
 import { fetchWithAuth } from "@/lib/apiClient";
+import { Spinner } from "@/components/ui/spinner";
 
 interface DocumentDownloadButtonProps {
   docId: string;
@@ -71,6 +72,7 @@ export function DocumentDownloadButton({ docId, filename, className }: DocumentD
         type="button"
         onClick={handleDownload}
         disabled={busy}
+        aria-busy={busy || undefined}
         title={`Download ${filename}`}
         aria-label={`Download ${filename}`}
         className={
@@ -78,7 +80,7 @@ export function DocumentDownloadButton({ docId, filename, className }: DocumentD
           "shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
         }
       >
-        <span aria-hidden="true">{busy ? "…" : "⬇"}</span>
+        {busy ? <Spinner size="xs" /> : <span aria-hidden="true">⬇</span>}
         <span>Download</span>
       </button>
     </span>

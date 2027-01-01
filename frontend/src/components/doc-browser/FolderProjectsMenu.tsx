@@ -2,7 +2,7 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import type { FolderProjectLink } from "@/hooks/useFolderProjects";
-import { navigateTo, useOptionalRouter } from "@/lib/useOptionalRouter";
+import Link from "next/link";
 import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from "./folderActions";
 
 /** How the folder is in the project, shown on the row itself. A tooltip is not
@@ -25,7 +25,6 @@ export function linkDescription(link: FolderProjectLink): string {
  * when the folder is in no project.
  */
 export function FolderProjectsMenuItems({ projects }: { projects: FolderProjectLink[] }) {
-  const router = useOptionalRouter();
   if (projects.length === 0) return null;
   return (
     <>
@@ -35,14 +34,16 @@ export function FolderProjectsMenuItems({ projects }: { projects: FolderProjectL
       {projects.map((p) => {
         const how = linkDescription(p);
         return (
-          <DropdownMenu.Item
-            key={p.projectId}
-            title={`Open ${p.projectName}`}
-            className={PROJECT_ITEM_CLASS}
-            onSelect={() => navigateTo(router, `/projects/${encodeURIComponent(p.projectId)}`)}
-          >
-            <span className="w-full truncate font-medium text-foreground">{p.projectName}</span>
-            <span className="w-full truncate text-[11px] text-muted-foreground">{how}</span>
+          // A link, so a project can open in a new tab.
+          <DropdownMenu.Item key={p.projectId} asChild>
+            <Link
+              href={`/projects/${encodeURIComponent(p.projectId)}`}
+              title={`Open ${p.projectName}`}
+              className={PROJECT_ITEM_CLASS}
+            >
+              <span className="w-full truncate font-medium text-foreground">{p.projectName}</span>
+              <span className="w-full truncate text-[11px] text-muted-foreground">{how}</span>
+            </Link>
           </DropdownMenu.Item>
         );
       })}
@@ -58,7 +59,7 @@ export function FolderProjectsMenu({ projects, folderLabel }: { projects: Folder
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
         aria-label={`Projects with ‘${folderLabel}’`}
-        className="ml-0.5 shrink-0 rounded px-1 py-0.5 text-xs text-muted-foreground opacity-0 hover:bg-accent focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover/folder:opacity-100 data-[state=open]:opacity-100"
+        className="ml-0.5 shrink-0 rounded px-1 py-0.5 text-xs text-muted-foreground opacity-0 hover:bg-accent focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover/folder:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
       >
         ⋯
       </DropdownMenu.Trigger>

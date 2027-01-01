@@ -7,6 +7,7 @@ import { FolderKanban, Plus, Settings } from "lucide-react";
 import { DOC_DRAG_TYPE, readDragDoc, type DraggedDoc } from "@/components/doc-browser/folderActions";
 import { addDocumentsToProject, createProject, useProjects, type ProjectSummary } from "@/hooks/useProjects";
 import { NewProjectInline } from "./NewProjectInline";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /** How many projects the sidebar lists before "See all". */
 export const SIDEBAR_PROJECT_LIMIT = 3;
@@ -64,7 +65,7 @@ export function ProjectsSection({
       {status === "loading" && projects.length === 0 && (
         <div className="space-y-1 p-1" role="status" aria-label="Loading your projects">
           {[1, 2].map((i) => (
-            <div key={i} className="h-7 animate-pulse rounded bg-muted" />
+            <Skeleton key={i} className="h-7 rounded" />
           ))}
         </div>
       )}
@@ -187,7 +188,7 @@ function ProjectRow({ project, href, active }: { project: ProjectSummary; href: 
           href={`/projects/${encodeURIComponent(project.id)}`}
           aria-label={`${project.name} settings`}
           title="Project settings"
-          className="shrink-0 rounded p-1 text-muted-foreground opacity-60 hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100"
+          className="shrink-0 rounded p-1 text-muted-foreground opacity-60 hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100 md:[@media(hover:none)]:opacity-100"
         >
           <Settings className="h-3.5 w-3.5" aria-hidden />
         </Link>

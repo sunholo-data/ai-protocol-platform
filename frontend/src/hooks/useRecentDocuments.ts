@@ -12,7 +12,7 @@ export interface RecentDocument {
   sourceFormat: string;
   parseStatus: string;
   folderId?: string | null;
-  source?: "uploaded" | "generated" | null;
+  source?: "uploaded" | "generated" | "drive" | null;
   createdAt?: string | null;
   updatedAt?: string | null;
   /** When the user last worked with it: their latest conversation that used

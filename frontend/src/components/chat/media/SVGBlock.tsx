@@ -165,7 +165,7 @@ export function SVGBlock({ svgString }: SVGBlockProps) {
               aria-label, so it doesn't duplicate the SVG trigger's label. */}
           <button
             type="button"
-            className="absolute right-2 top-2 flex items-center gap-1 rounded-md border border-border bg-background/90 px-2 py-1 text-xs text-muted-foreground opacity-0 shadow-sm transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+            className="absolute right-2 top-2 flex items-center gap-1 rounded-md border border-border bg-background/90 px-2 py-1 text-xs text-muted-foreground opacity-0 shadow-sm transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
           >
             <ExpandIcon />
             Expand

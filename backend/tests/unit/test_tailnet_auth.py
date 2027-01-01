@@ -89,6 +89,7 @@ async def test_known_login_with_secret_is_that_user():
     assert user.domain == "example.com"
     assert user.group_tags == frozenset({"staff", "aitana-admin"})
     assert user.auth_mode == "tailnet"
+    assert user.email_verified  # Tailscale signed them in; Google Drive connect needs it
     assert req.state.access is not None
 
 
@@ -152,6 +153,7 @@ async def test_machine_token_is_the_machine_user():
     assert user.uid == "machine:agent"
     assert user.auth_mode == "machine"
     assert user.group_tags == frozenset({"agent"})
+    assert not user.email_verified  # a label, not a mailbox anyone signed in to
 
 
 @pytest.mark.asyncio

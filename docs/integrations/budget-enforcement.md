@@ -176,7 +176,7 @@ Skills without a `budget` block are exempt by absence — the platform's existin
 
 | Fork shape | `identity_key` | `identity_value` example |
 |---|---|---|
-| Anonymous cohort (AIPLA pattern) | `group_id` | `"group:PHYS-7K2N"` |
+| Anonymous cohort (education-fork pattern) | `group_id` | `"group:PHYS-7K2N"` |
 | Per-user | `uid` | `"firebase-abc123"` |
 | Per-organization | `domain` | `"acme-co.example.com"` |
 | Per-customer (commercial) | (custom User field) | `"cust:enterprise-tier-2025"` |
@@ -338,7 +338,6 @@ Combined with sprint 2.14 (`tenant.uid`/`tenant.group_id` on every OTel span), y
 ## Related docs
 
 - [Sprint 2.12 design doc](../design/v6.2.0/implemented/budget-enforcement.md) — full Protocol contract, axiom alignment, security/performance considerations.
-- [Sprint 2.11 anonymous-group-id-auth howto](anonymous-group-id-auth.md) — provides the `group_id` identity AIPLA's enforcer will key on.
+- [Sprint 2.11 anonymous-group-id-auth howto](anonymous-group-id-auth.md) — provides the `group_id` identity the education fork's enforcer will key on.
 - [Sprint 2.14 tenant-id-span-attribute](../design/v6.2.0/tenant-id-span-attribute.md) — lands `tenant.uid` / `tenant.group_id` on every OTel span. Pairs cleanly: every `consult` log line gets the same identity attribution.
 - [backend/observability/llm_metrics.py](../../backend/observability/llm_metrics.py) — the per-model pricing table the in-memory enforcer reuses for cost projection.
-- [AIPLA ADR-014](https://www.sunholo.com/aipla/architecture.html#adr-014-per-group-per-class-budget-enforcement) — the request that surfaced this.

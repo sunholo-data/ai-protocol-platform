@@ -26,6 +26,7 @@ const skills = [
 vi.mock("@/hooks/useUserSkills", () => ({ useUserSkills: () => ({ skills, isLoading: false, error: null }) }));
 vi.mock("@/hooks/useTenantDefaultSkill", () => ({ useTenantDefaultSkill: () => "s2" }));
 
+import { ConfirmProvider } from "@/components/ui/confirm";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { ProjectSettings, ProjectSearchLine } from "../ProjectSettings";
 
@@ -77,7 +78,7 @@ const withChat = () =>
   route({
     [`GET ${P}/sessions?page_size=30`]: () =>
       res(200, {
-        sessions: [{ session_id: "sess-1", skill_id: "s1", title: "EDP", last_message_at: new Date().toISOString(), membership: "explicit" }],
+        sessions: [{ session_id: "sess-1", skill_id: "s1", title: "Orion", last_message_at: new Date().toISOString(), membership: "explicit" }],
         next_cursor: null,
       }),
   });
@@ -141,7 +142,7 @@ describe("ProjectSettings — a settings page, not a chat page", () => {
   it("the guide ticks off documents once some are added", async () => {
     route({
       [`GET ${P}/documents`]: () =>
-        res(200, { documents: [{ id: "d1", originalFilename: "EDP.pdf", sourceFormat: "pdf", folderId: "f1", projectIds: ["p1"] }], next_cursor: null }),
+        res(200, { documents: [{ id: "d1", originalFilename: "Orion.pdf", sourceFormat: "pdf", folderId: "f1", projectIds: ["p1"] }], next_cursor: null }),
     });
     render(<ProjectSettings projectId="p1" uid="u1" />);
     // Documents but no chats yet: the guide stays, with its first step done,
@@ -163,22 +164,26 @@ describe("ProjectSettings — documents", () => {
   it("opens a document in a chat in this project, on its assistant", async () => {
     route({
       [`GET ${P}/documents`]: () =>
-        res(200, { documents: [{ id: "d1", originalFilename: "EDP.pdf", sourceFormat: "pdf", createdAt: "2026-10-01T00:00:00Z" }], next_cursor: null }),
+        res(200, { documents: [{ id: "d1", originalFilename: "Orion.pdf", sourceFormat: "pdf", createdAt: "2026-10-01T00:00:00Z" }], next_cursor: null }),
     });
     render(<ProjectSettings projectId="p1" uid="u1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Open EDP.pdf" }));
-    expect(mockPush).toHaveBeenCalledWith(`${CHAT}?doc=d1&docName=EDP.pdf&docFormat=pdf&project=p1`);
+    // A real link, so it can open in a new tab.
+    expect(await screen.findByRole("link", { name: "Open Orion.pdf" })).toHaveAttribute(
+      "href",
+      `${CHAT}?doc=d1&docName=Orion.pdf&docFormat=pdf&project=p1`,
+    );
   });
 
   it("Remove from project shows pending, and an error if it fails", async () => {
     let resolve!: (r: Response) => void;
     route({
-      [`GET ${P}/documents`]: () => res(200, { documents: [{ id: "d1", originalFilename: "EDP.pdf", sourceFormat: "pdf" }], next_cursor: null }),
+      [`GET ${P}/documents`]: () => res(200, { documents: [{ id: "d1", originalFilename: "Orion.pdf", sourceFormat: "pdf" }], next_cursor: null }),
       [`DELETE ${P}/documents/d1`]: () => new Promise<Response>((r) => (resolve = r)),
     });
     render(<ProjectSettings projectId="p1" uid="u1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Remove EDP.pdf from project" }));
-    const btn = screen.getByRole("button", { name: "Remove EDP.pdf from project" });
+    await userEvent.click(await screen.findByRole("button", { name: "Remove Orion.pdf from project" }));
+    // The name says what is happening, not the action already taken.
+    const btn = screen.getByRole("button", { name: "Removing Orion.pdf…" });
     expect(btn).toBeDisabled();
     expect(btn).toHaveTextContent("Removing…");
     await act(async () => resolve(res(500)));
@@ -323,26 +328,36 @@ describe("ProjectSettings — editing", () => {
     expect(body).toEqual({ defaultSkillId: "s2" });
   });
 
-  it("delete says documents and chats are kept and memories go, then goes to the list", async () => {
+  it("delete asks in a dialog that says documents and chats are kept and memories go, then goes to the list", async () => {
     const user = userEvent.setup();
     route({ [`DELETE ${P}`]: () => res(204) });
-    render(<ProjectSettings projectId="p1" uid="u1" />);
+    render(<ProjectSettings projectId="p1" uid="u1" />, { wrapper: ConfirmProvider });
     await user.click(await screen.findByRole("button", { name: "Delete project…" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Delete project?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete project?" });
     expect(dialog).toHaveTextContent("Your documents and chats are kept.");
     expect(dialog).toHaveTextContent("remembers from this project");
     await user.click(within(dialog).getByRole("button", { name: "Delete project" }));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/projects"));
   });
 
-  it("a failed delete keeps the dialog open with the error", async () => {
+  it("cancelling the delete dialog deletes nothing", async () => {
+    const user = userEvent.setup();
+    const del = vi.fn(() => res(204));
+    route({ [`DELETE ${P}`]: del });
+    render(<ProjectSettings projectId="p1" uid="u1" />, { wrapper: ConfirmProvider });
+    await user.click(await screen.findByRole("button", { name: "Delete project…" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+    expect(del).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("a failed delete shows the error beside the button", async () => {
     const user = userEvent.setup();
     route({ [`DELETE ${P}`]: () => res(500) });
-    render(<ProjectSettings projectId="p1" uid="u1" />);
+    render(<ProjectSettings projectId="p1" uid="u1" />, { wrapper: ConfirmProvider });
     await user.click(await screen.findByRole("button", { name: "Delete project…" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Delete project?" });
-    await user.click(within(dialog).getByRole("button", { name: "Delete project" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Couldn't delete the project (HTTP 500).");
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete project" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't delete the project (HTTP 500).");
     expect(mockPush).not.toHaveBeenCalled();
   });
 });

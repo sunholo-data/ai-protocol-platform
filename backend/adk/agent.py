@@ -50,6 +50,9 @@ from adk import (
     a2ui_bigquery_render as _a2ui_bigquery_render,  # noqa: F401 — registers the scoped ad-hoc BigQuery tab mapping + offload exemption (6.23)
 )
 from adk import (
+    a2ui_billing_render as _a2ui_billing_render,  # noqa: F401 — registers the cloud-costs report tab mapping + offload exemption
+)
+from adk import (
     a2ui_browser_render as _a2ui_browser_render,  # noqa: F401 — registers the browser pane mapping + offload exemption (6.39 Phase 2)
 )
 from adk import (
@@ -63,6 +66,9 @@ from adk import (
 )
 from adk import (
     a2ui_github_render as _a2ui_github_render,  # noqa: F401 — the GitHub workbench tab (mcp_servers `workbench: github`); renders before offload
+)
+from adk import (
+    a2ui_google_render as _a2ui_google_render,  # noqa: F401 — Calendar, Gmail and Drive workbench tabs (per-user Google servers)
 )
 from adk import (
     a2ui_inbox_render as _a2ui_inbox_render,  # noqa: F401 — registers the inbox mapping

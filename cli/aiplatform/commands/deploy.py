@@ -1,6 +1,6 @@
 """`aiplatform deploy` — release identity and environment promotion.
 
-v6.20.0, AIPLA #46/#47. Three commands covering the release path:
+v6.20.0, fork feedback #46/#47. Three commands covering the release path:
 
   * ``status``  — what is actually running in an env, BY DIGEST. This is the
     command that makes a promotion verifiable: if test and prod report the same

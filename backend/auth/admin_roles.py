@@ -6,7 +6,7 @@ definitions that could silently diverge:
   1. ``admin/auth.py``          — ``aitana-admin`` tag (the /api/admin gate)
   2. ``access_context.py``      — ``one-admin`` tag (skill-management)
   3. ``skills/routes.py``       — ``_SKILL_ADMIN_TAGS`` / ``_PLATFORM_ADMIN_TAGS``
-  4. ``firestore.rules``        — a hardcoded ``owner@yourcompany.com`` email
+  4. ``firestore.rules``        — a hardcoded admin email (removed; now the tag)
 
 The model is driven entirely by **group-tag claims** — the existing signed,
 forge-proof mechanism (JWT ``groupTags``), so the rules-admin and the

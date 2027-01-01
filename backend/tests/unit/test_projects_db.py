@@ -118,55 +118,55 @@ def test_resolve_project_by_friendly_name(store):
 
 
 def test_tagging_a_document_brings_its_past_chats(store):
-    _doc(store, "edp")
-    _session(store, "s1", ["edp"])
+    _doc(store, "orion")
+    _session(store, "s1", ["orion"])
     p = projects_db.create_project("alice", "Iberia")
-    result = projects_db.tag_documents("alice", p["id"], ["edp"])
-    assert result["added"] == ["edp"]
+    result = projects_db.tag_documents("alice", p["id"], ["orion"])
+    assert result["added"] == ["orion"]
     assert _chats("alice", p["id"]) == {"s1": "derived"}
 
 
 def test_untagging_and_deleting_remove_the_chat(store):
-    _doc(store, "edp")
-    _session(store, "s1", ["edp"])
+    _doc(store, "orion")
+    _session(store, "s1", ["orion"])
     p = projects_db.create_project("alice", "Iberia")
-    projects_db.tag_documents("alice", p["id"], ["edp"])
-    assert projects_db.untag_document("alice", p["id"], "edp") is True
+    projects_db.tag_documents("alice", p["id"], ["orion"])
+    assert projects_db.untag_document("alice", p["id"], "orion") is True
     assert _project_ids("s1") == []
     assert _chats("alice", p["id"]) == {}
 
-    projects_db.tag_documents("alice", p["id"], ["edp"])
-    store.collection("parsed_documents").document("edp").delete()
-    projects_db.on_document_deleted("alice", "edp", [p["id"]])
+    projects_db.tag_documents("alice", p["id"], ["orion"])
+    store.collection("parsed_documents").document("orion").delete()
+    projects_db.on_document_deleted("alice", "orion", [p["id"]])
     assert _project_ids("s1") == []
 
 
 def test_a_chat_with_two_project_documents_stays_when_one_is_untagged(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     _doc(store, "leap")
-    _session(store, "s1", ["edp", "leap"])
+    _session(store, "s1", ["orion", "leap"])
     p = projects_db.create_project("alice", "Iberia")
-    projects_db.tag_documents("alice", p["id"], ["edp", "leap"])
-    projects_db.untag_document("alice", p["id"], "edp")
+    projects_db.tag_documents("alice", p["id"], ["orion", "leap"])
+    projects_db.untag_document("alice", p["id"], "orion")
     assert _project_ids("s1") == [p["id"]]
     assert _chats("alice", p["id"]) == {"s1": "derived"}
 
 
 def test_another_users_chat_about_my_document_never_joins(store):
-    _doc(store, "edp")
-    _session(store, "theirs", ["edp"], owner="bob")
+    _doc(store, "orion")
+    _session(store, "theirs", ["orion"], owner="bob")
     p = projects_db.create_project("alice", "Iberia")
-    projects_db.tag_documents("alice", p["id"], ["edp"])
+    projects_db.tag_documents("alice", p["id"], ["orion"])
     assert _project_ids("theirs") == []
     assert _chats("alice", p["id"]) == {}
 
 
 def test_attaching_a_project_document_to_a_chat_joins_it(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     p = projects_db.create_project("alice", "Iberia")
-    projects_db.tag_documents("alice", p["id"], ["edp"])
+    projects_db.tag_documents("alice", p["id"], ["orion"])
     _session(store, "s2", [])
-    add_session_documents("s2", ["edp"])
+    add_session_documents("s2", ["orion"])
     assert _project_ids("s2") == [p["id"]]
 
 
@@ -194,28 +194,28 @@ def test_tagging_reports_others_and_missing_documents_without_filenames(store):
 
 
 def test_explicit_and_derived_merge_newest_first(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     p = projects_db.create_project("alice", "Iberia")
-    _session(store, "old", ["edp"], minutes=0)
+    _session(store, "old", ["orion"], minutes=0)
     _session(store, "explicit", [], minutes=10, projectId=p["id"])
-    projects_db.tag_documents("alice", p["id"], ["edp"])
-    rows, _ = list_sessions_for_project("alice", p["id"], {"edp"}, page_size=10)
+    projects_db.tag_documents("alice", p["id"], ["orion"])
+    rows, _ = list_sessions_for_project("alice", p["id"], {"orion"}, page_size=10)
     assert [(r["session"].session_id, r["membership"]) for r in rows] == [("explicit", "explicit"), ("old", "derived")]
-    assert rows[1]["linkedDocumentId"] == "edp"
+    assert rows[1]["linkedDocumentId"] == "orion"
 
 
 def test_archived_and_provisional_chats_are_hidden(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     p = projects_db.create_project("alice", "Iberia")
-    _session(store, "arch", ["edp"], archivedAt="2026-10-20T00:00:00+00:00")
-    _session(store, "prov", ["edp"], provisional=True)
-    projects_db.tag_documents("alice", p["id"], ["edp"])
+    _session(store, "arch", ["orion"], archivedAt="2026-10-20T00:00:00+00:00")
+    _session(store, "prov", ["orion"], provisional=True)
+    projects_db.tag_documents("alice", p["id"], ["orion"])
     assert _chats("alice", p["id"]) == {}
     assert projects_db.count_project_sessions("alice", p["id"]) == 0
 
 
 def test_a_stale_derived_row_is_dropped_and_repaired(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     p = projects_db.create_project("alice", "Iberia")
     _session(store, "stale", [], projectIds=[p["id"]])
     assert _chats("alice", p["id"]) == {}
@@ -223,35 +223,35 @@ def test_a_stale_derived_row_is_dropped_and_repaired(store):
 
 
 def test_paging(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     p = projects_db.create_project("alice", "Iberia")
     for i in range(5):
-        _session(store, f"s{i}", ["edp"], minutes=i)
-    projects_db.tag_documents("alice", p["id"], ["edp"])
-    first, cursor = list_sessions_for_project("alice", p["id"], {"edp"}, page_size=3)
+        _session(store, f"s{i}", ["orion"], minutes=i)
+    projects_db.tag_documents("alice", p["id"], ["orion"])
+    first, cursor = list_sessions_for_project("alice", p["id"], {"orion"}, page_size=3)
     assert [r["session"].session_id for r in first] == ["s4", "s3", "s2"]
-    second, cursor2 = list_sessions_for_project("alice", p["id"], {"edp"}, page_size=3, cursor=cursor)
+    second, cursor2 = list_sessions_for_project("alice", p["id"], {"orion"}, page_size=3, cursor=cursor)
     assert [r["session"].session_id for r in second] == ["s1", "s0"]
     assert cursor2 is None
 
 
 def test_counts(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     _doc(store, "leap")
     p = projects_db.create_project("alice", "Iberia")
-    _session(store, "s1", ["edp"])
-    _session(store, "s2", ["edp"], projectId=p["id"])
-    projects_db.tag_documents("alice", p["id"], ["edp", "leap"])
+    _session(store, "s1", ["orion"])
+    _session(store, "s2", ["orion"], projectId=p["id"])
+    projects_db.tag_documents("alice", p["id"], ["orion", "leap"])
     assert projects_db.count_project_documents("alice", p["id"]) == 2
     assert projects_db.count_project_sessions("alice", p["id"]) == 2
 
 
 def test_project_documents_never_carry_blocks(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     p = projects_db.create_project("alice", "Iberia")
-    projects_db.tag_documents("alice", p["id"], ["edp"])
+    projects_db.tag_documents("alice", p["id"], ["orion"])
     docs, _ = projects_db.list_project_documents("alice", p["id"])
-    assert docs[0]["id"] == "edp" and "blocks" not in docs[0]
+    assert docs[0]["id"] == "orion" and "blocks" not in docs[0]
     assert docs[0]["projectIds"] == [p["id"]]
 
 
@@ -259,13 +259,13 @@ def test_project_documents_never_carry_blocks(store):
 
 
 def test_delete_untags_everything_and_keeps_documents_and_chats(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     p = projects_db.create_project("alice", "Iberia")
-    _session(store, "s1", ["edp"])
+    _session(store, "s1", ["orion"])
     _session(store, "s2", [], projectId=p["id"])
-    projects_db.tag_documents("alice", p["id"], ["edp"])
+    projects_db.tag_documents("alice", p["id"], ["orion"])
     assert projects_db.delete_project("alice", p["id"]) == {"documents": 1, "chats": 2}
-    assert get_document("parsed_documents", "edp")["projectIds"] == []
+    assert get_document("parsed_documents", "orion")["projectIds"] == []
     assert _project_ids("s1") == []
     assert get_document("chat_sessions", "s2")["projectId"] is None
     assert projects_db.get_project("alice", p["id"]) is None
@@ -279,22 +279,22 @@ def test_a_reingest_keeps_the_project_tags(store):
 
     from tools.documents.ingest import _ParseResult, _store_document
 
-    _doc(store, "edp")
+    _doc(store, "orion")
     p = projects_db.create_project("alice", "Iberia")
-    projects_db.tag_documents("alice", p["id"], ["edp"])
+    projects_db.tag_documents("alice", p["id"], ["orion"])
     _store_document(
-        "edp",
+        "orion",
         user_id="alice",
         skill_id="s",
-        gs_url="gs://b/edp.pdf",
-        storage_path="users/alice/edp.pdf",
-        original_filename="edp.pdf",
+        gs_url="gs://b/orion.pdf",
+        storage_path="users/alice/orion.pdf",
+        original_filename="orion.pdf",
         source_format="pdf",
         folder_id="f1",
         parse_result=_ParseResult(status="parsed", blocks=[], parsed_ms=1, error=None),
         now=_dt.now(UTC),
     )
-    assert get_document("parsed_documents", "edp")["projectIds"] == [p["id"]]
+    assert get_document("parsed_documents", "orion")["projectIds"] == [p["id"]]
 
 
 # --- your instructions -----------------------------------------------------------

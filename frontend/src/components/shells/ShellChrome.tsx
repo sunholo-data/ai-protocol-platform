@@ -50,7 +50,7 @@ export function ShellChrome({ skillId, user, children }: ShellChromeProps) {
   );
 
   return (
-    // `h-full`, not `h-screen` (v6.19.0, AIPLA #23). Claiming 100vh here is
+    // `h-full`, not `h-screen` (v6.19.0, fork feedback #23). Claiming 100vh here is
     // wrong whenever anything else occupies vertical space in the root layout —
     // a banner above us is additive, and the bottom of this shell (the chat
     // input) ends up below the fold. `h-full` fills whatever the layout's
@@ -66,8 +66,8 @@ export function ShellChrome({ skillId, user, children }: ShellChromeProps) {
         isLoading={isLoading}
         defaultSkillId={defaultSkillId}
         currentUserId={user.uid}
-        onCreateClick={() => router.push("/skills/studio/new")}
-        onConfigureClick={() => router.push(`/skills/studio/${skillId}`)}
+        createHref="/skills/studio/new"
+        configureHref={`/skills/studio/${skillId}`}
         // New chat opens a FRESH session, NEVER resuming. Route straight to a
         // skill with NO ?session= so useStableThreadId mints a new thread
         // (X → null → fresh). Prefer the tenant DEFAULT skill (the front door —

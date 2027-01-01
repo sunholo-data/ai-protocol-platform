@@ -40,7 +40,7 @@ interface WorkbenchResizeHandleProps {
  * Snap: when within ±2.5% of 0.30 / 0.50 / 0.70 / 1.00, snaps with a brief flash.
  * Keyboard: Tab to focus; ←/→ step by 5%; Home/End jump to min/max; Enter to 0.50.
  *
- * Ported from CPH UNI's AIPLA fork 2026-06-11.
+ * Ported from education fork 2026-06-11.
  */
 export function WorkbenchResizeHandle({
   ratio,

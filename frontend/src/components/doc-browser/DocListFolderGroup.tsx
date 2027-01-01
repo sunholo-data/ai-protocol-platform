@@ -3,17 +3,19 @@
 import { type ReactNode, useState } from "react";
 import type { FolderProjectLink } from "@/hooks/useFolderProjects";
 import type { SyncedFolder } from "@/hooks/useSyncedFolders";
+import { DriveFolderBadge } from "./DriveFolderBits";
 import { FolderProjectsMenu } from "./FolderProjectsMenu";
 import { folderSegments } from "./folderTree";
 
-/** True when `path` is the folder a GitHub source writes into (not one under it). */
+/** True when `path` is the folder a GitHub source (or Drive) writes into (not one under it). */
 export function isSyncRoot(synced: SyncedFolder | null | undefined, path: string): boolean {
   if (!synced) return false;
   return folderSegments(path).join("/").toLocaleLowerCase() === folderSegments(synced.prefix).join("/").toLocaleLowerCase();
 }
 
-/** Small GitHub mark on the top folder a source keeps in sync. */
+/** Small GitHub (or Google Drive) mark on the top folder a source keeps in sync. */
 export function SyncedBadge({ synced }: { synced: SyncedFolder }) {
+  if (synced.kind === "drive") return <DriveFolderBadge />;
   const text = `Synced from GitHub${synced.repo ? ` (${synced.repo})` : ""} into ${synced.projectName} · can't be renamed`;
   return (
     <svg
@@ -40,6 +42,8 @@ interface DocListFolderGroupProps {
   defaultOpen?: boolean;
   /** The GitHub source this path belongs to, if any. */
   syncedBy?: SyncedFolder | null;
+  /** Shown first when open, above the subfolders (the Drive folder's "Add from Google Drive"). */
+  leading?: ReactNode;
   /** Projects the subfolders are in. */
   projects?: FolderProjectLink[];
   /** The subfolders. */
@@ -57,6 +61,7 @@ export function DocListFolderGroup({
   docCount,
   defaultOpen = false,
   syncedBy,
+  leading,
   projects = [],
   children,
 }: DocListFolderGroupProps) {
@@ -93,7 +98,12 @@ export function DocListFolderGroup({
         </button>
         <FolderProjectsMenu projects={projects} folderLabel={label} />
       </div>
-      {open && <div className="ml-5 mt-0.5 space-y-0.5">{children}</div>}
+      {open && (
+        <div className="ml-5 mt-0.5 space-y-0.5">
+          {leading}
+          {children}
+        </div>
+      )}
     </div>
   );
 }

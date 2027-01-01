@@ -476,6 +476,73 @@ def sanitize_cross_provider_tool_history(llm_request: Any) -> bool:
     return changed
 
 
+def is_claude_member(provider: str, member: Any) -> bool:
+    """True when a chain member is a Claude model (direct Anthropic or via a
+    multi-model platform such as Vertex / Bedrock)."""
+    if provider in ("anthropic", "claude"):
+        return True
+    return "claude" in (getattr(member, "model", "") or "").lower()
+
+
+def drop_unsigned_thoughts(llm_request: Any) -> bool:
+    """Remove thought parts that carry no thought signature, so a Claude member
+    can continue a chat whose history another provider wrote.
+
+    ADK's LiteLLM adapter turns every thought part in the history into an
+    Anthropic ``thinking`` block, and Anthropic rejects any such block without
+    the signature only Claude can mint ("messages.N.content.0.thinking.signature:
+    Field required"). Gemini's thought summaries never carry one (its signature
+    rides on the following answer / function-call part), so a chat that ran on
+    Gemini and is then switched to Claude failed on every turn (2026-11-25).
+    Claude's own thinking is signed and is kept. Earlier turns' reasoning is
+    optional context for Claude, so nothing it needs is lost.
+
+    Mutates in place; True if changed. A content left with no parts is removed
+    rather than sent as an empty message."""
+    return _drop_thought_parts(llm_request, signed=False)
+
+
+def drop_foreign_signed_thoughts(llm_request: Any) -> bool:
+    """Remove thought parts that carry a thought signature, so a Gemini member
+    can continue a chat whose history Claude wrote.
+
+    The mirror of :func:`drop_unsigned_thoughts`. Claude's thinking is stored as
+    a thought part WITH Claude's signature; Gemini validates any signature it is
+    sent and rejects Claude's ("400 Invalid thought signature"), so a chat that
+    went Auto -> Thorough -> Auto failed on the third turn (2026-11-25, 10/10 on
+    dev). Gemini never signs its own thought parts: checked on stored streaming
+    events, its signature rides on the answer / function-call part, which is
+    kept. So a signed thought part in a Gemini request is always foreign.
+
+    Mutates in place; True if changed."""
+    return _drop_thought_parts(llm_request, signed=True)
+
+
+def _drop_thought_parts(llm_request: Any, *, signed: bool) -> bool:
+    """Drop the thought parts whose signature presence equals ``signed``."""
+    contents = getattr(llm_request, "contents", None)
+    if not contents:
+        return False
+    changed = False
+    kept_contents = []
+    for content in contents:
+        parts = _parts_of(content)
+        kept = [
+            p
+            for p in parts
+            if not (getattr(p, "thought", False) and bool(getattr(p, "thought_signature", None)) == signed)
+        ]
+        if len(kept) != len(parts):
+            changed = True
+            if not kept:
+                continue
+            content.parts = kept
+        kept_contents.append(content)
+    if changed:
+        llm_request.contents = kept_contents
+    return changed
+
+
 def backfill_foreign_thought_signatures(llm_request: Any) -> bool:
     """Give every function call that has no thought signature (one another
     provider made) Google's pass-through signature, so a Gemini 3 fallback can
@@ -747,6 +814,14 @@ class ResilientLlm(BaseLlm):
                         logger.warning("cross-provider tool-history sanitize failed (suppressed): %s", exc)
                     if provider == "gemini":
                         try:
+                            if drop_foreign_signed_thoughts(llm_request):
+                                logger.info(
+                                    "cross-provider history: dropped foreign-signed thought parts for %s",
+                                    getattr(member, "model", "unknown"),
+                                )
+                        except Exception as exc:  # never break the turn on sanitation
+                            logger.warning("foreign-signed thought drop failed (suppressed): %s", exc)
+                        try:
                             if backfill_foreign_thought_signatures(llm_request):
                                 logger.info(
                                     "cross-provider fallback: pass-through thought signatures for %s",
@@ -754,6 +829,15 @@ class ResilientLlm(BaseLlm):
                                 )
                         except Exception as exc:  # never break the turn on sanitation
                             logger.warning("thought-signature backfill failed (suppressed): %s", exc)
+                    elif is_claude_member(provider, member):
+                        try:
+                            if drop_unsigned_thoughts(llm_request):
+                                logger.info(
+                                    "cross-provider history: dropped unsigned thought parts for %s",
+                                    getattr(member, "model", "unknown"),
+                                )
+                        except Exception as exc:  # never break the turn on sanitation
+                            logger.warning("unsigned-thought drop failed (suppressed): %s", exc)
                     # Each member expects llm_request.model to name ITS OWN model.
                     # ADK stamps llm_request.model ONCE with the chain's primary
                     # (e.g. claude-opus-4-8); a fallback member left with that id

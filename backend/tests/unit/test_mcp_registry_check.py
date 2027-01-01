@@ -178,3 +178,54 @@ class TestForkSeedableServersFile:
         f = tmp_path / "fork_mcp_servers.txt"
         f.write_text("# header\nmy-db   # local toolbox\n\nmy-api\n")
         assert _fork_seedable_server_ids(f) == {"my-db", "my-api"}
+
+
+class TestGatedServers:
+    """A skill whose server isn't enabled in this env isn't seeded,
+    so the post-seed check must not demand that server's registry row."""
+
+    def test_gated_skill_is_not_verified_when_its_server_is_disabled(self, tmp_path, monkeypatch):
+        from unittest.mock import patch
+
+        monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_ID", raising=False)
+        _write_template(tmp_path, "drive-search", ["google-drive"])
+
+        with patch("db.firestore.get_document", return_value=None):
+            result = verify_mcp_registry(tmp_path, deployed=False)
+
+        assert result["mcp_missing"] == []
+
+    def test_gated_skill_is_verified_once_enabled(self, tmp_path, monkeypatch):
+        from unittest.mock import patch
+
+        monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "client-123")
+        _write_template(tmp_path, "drive-search", ["google-drive"])
+
+        with patch("db.firestore.get_document", return_value=None):
+            result = verify_mcp_registry(tmp_path, deployed=False)
+
+        assert result["mcp_missing"] == ["drive-search -> google-drive"]
+
+    def test_every_gated_server_is_seedable(self):
+        from admin.mcp_registry_check import GATED_SERVER_ENVS, GOOGLE_PRODUCT_SERVERS
+
+        assert set(GATED_SERVER_ENVS) <= KNOWN_SEEDABLE_SERVER_IDS
+        assert GOOGLE_PRODUCT_SERVERS <= KNOWN_SEEDABLE_SERVER_IDS
+
+    def test_google_servers_are_gated_per_product(self, monkeypatch):
+        """v6.46.0: Calendar and Gmail skills are seeded only where their product is enabled."""
+        from admin.mcp_registry_check import disabled_servers
+
+        monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "client-123")
+        monkeypatch.delenv("GOOGLE_WORKSPACE_PRODUCTS", raising=False)
+        servers = ["google-drive", "google-calendar", "google-gmail", "google-sheets"]
+        assert disabled_servers(servers) == ["google-calendar", "google-gmail", "google-sheets"]
+
+        monkeypatch.setenv("GOOGLE_WORKSPACE_PRODUCTS", "calendar")
+        assert disabled_servers(servers) == ["google-drive", "google-gmail", "google-sheets"]
+
+        monkeypatch.setenv("GOOGLE_WORKSPACE_PRODUCTS", "sheets")
+        assert disabled_servers(servers) == ["google-drive", "google-calendar", "google-gmail"]
+
+        monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_ID")
+        assert disabled_servers(servers) == servers

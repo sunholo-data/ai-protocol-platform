@@ -48,6 +48,7 @@ except ImportError:  # pragma: no cover
 # --- Static extension set, refreshed from live API on first client init ---
 
 DETERMINISTIC_EXTENSIONS = {
+    ".doc",
     ".docx",
     ".pptx",
     ".xlsx",
@@ -562,6 +563,21 @@ async def _local_fallback(gs_url: str, tmp_path: str | None, output_format: str,
             shutil.rmtree(os.path.dirname(path), ignore_errors=True)
 
 
+def _explain_doc_failure(gs_url: str, outcome: ParseOutcome) -> ParseOutcome:
+    """A refused legacy ``.doc`` in words the user can act on. The parser's own
+    answer is a JSON body; it goes to the log. Outages and quota errors, which
+    are not about the file, pass through unchanged."""
+    raw = outcome.error or ""
+    if outcome.ok or "PARSE_FAILED" not in raw:
+        return outcome
+    log.warning("AILANG Parse could not read %s: %s", gs_url, raw)
+    if "password-protected" in raw:
+        message = "This Word file is password-protected. Remove the password in Word and upload it again."
+    else:
+        message = "This .doc file couldn't be read. Open it in Word, save it as .docx and upload that."
+    return _dc.replace(outcome, error=message)
+
+
 async def parse_gcs_file(gs_url: str, output_format: str = "blocks") -> ParseOutcome | None:
     """Parse a file on GCS: AILANG Parse first, Gemini vision as the fallback.
 
@@ -592,6 +608,8 @@ async def parse_gcs_file(gs_url: str, output_format: str = "blocks") -> ParseOut
         log.info("AILANG Parse: client disabled for %s", gs_url)
     elif is_parseable(gs_url):
         hosted = await _parse_hosted(gs_url, output_format)
+        if _gs_suffix(gs_url) == ".doc":
+            hosted = _explain_doc_failure(gs_url, hosted)
 
     reason = await vision_parse.fallback_reason(gs_url, hosted, output_format)
     if reason is None:

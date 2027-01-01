@@ -5,6 +5,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
+import { notify } from "@/components/ui/toast";
 
 /** Tool-call lifecycle colour: running = pulsing orange, error = red, else green. */
 export function StatusDot({ status }: { status: string }) {
@@ -14,7 +15,7 @@ export function StatusDot({ status }: { status: string }) {
       : status === "error"
         ? "bg-red-500"
         : "bg-emerald-500";
-  return <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${cls}`} aria-label={status} />;
+  return <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${cls}`} role="img" aria-label={status} />;
 }
 
 export function ArrowIcon() {
@@ -49,12 +50,13 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
           setCopied(true);
           setTimeout(() => setCopied(false), 1500);
         } catch {
-          // clipboard unavailable (insecure context) — no-op
+          // Clipboard unavailable (insecure context): say so rather than nothing.
+          notify.error("Couldn't copy. Select the text and copy it instead.");
         }
       }}
-      className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+      className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
       title={`${label} to clipboard`}
-      aria-label={`${label} to clipboard`}
+      aria-live="polite"
     >
       {copied ? <Check className="h-3 w-3" aria-hidden /> : <Copy className="h-3 w-3" aria-hidden />}
       {copied ? "Copied" : label}

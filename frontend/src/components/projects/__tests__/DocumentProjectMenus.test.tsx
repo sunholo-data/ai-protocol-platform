@@ -36,7 +36,7 @@ function route(handlers: Record<string, (init?: RequestInit) => Response | Promi
 
 const doc: ParsedDocument = {
   id: "d-uuid-1",
-  originalFilename: "EDP contract.pdf",
+  originalFilename: "Orion contract.pdf",
   sourceFormat: "pdf",
   parseStatus: "parsed",
   parseError: null,
@@ -117,17 +117,17 @@ describe("document ⋯ → Add to project…", () => {
       "GET /api/proxy/api/projects": () => res(200, { projects: [] }),
       "POST /api/proxy/api/projects": (init) => {
         body = JSON.parse(String(init?.body));
-        return res(201, { id: "p9", name: "EDP contract" });
+        return res(201, { id: "p9", name: "Orion contract" });
       },
     });
     render(<DocListItem doc={doc} onClick={vi.fn()} />);
     await openProjectSubmenu(user);
     fireEvent.click(await screen.findByRole("menuitem", { name: "+ New project…" }));
     const input = await screen.findByRole("textbox", { name: "New project name" });
-    expect(input).toHaveValue("EDP contract");
+    expect(input).toHaveValue("Orion contract");
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Added to EDP contract"));
-    expect(body).toEqual({ name: "EDP contract", docIds: [doc.id], uniqueName: true });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Added to Orion contract"));
+    expect(body).toEqual({ name: "Orion contract", docIds: [doc.id], uniqueName: true });
     expect(mockPush).not.toHaveBeenCalled();
   });
 
@@ -136,14 +136,14 @@ describe("document ⋯ → Add to project…", () => {
     route({
       "GET /api/proxy/api/projects": () => res(200, { projects: [] }),
       "POST /api/proxy/api/projects": () =>
-        res(201, { id: "p9", name: "EDP contract", documents: { added: [], already: [], failed: [{ id: doc.id, filename: "", reason: "It was deleted." }] } }),
+        res(201, { id: "p9", name: "Orion contract", documents: { added: [], already: [], failed: [{ id: doc.id, filename: "", reason: "It was deleted." }] } }),
     });
     render(<DocListItem doc={doc} onClick={vi.fn()} />);
     await openProjectSubmenu(user);
     fireEvent.click(await screen.findByRole("menuitem", { name: "+ New project…" }));
     await screen.findByRole("textbox", { name: "New project name" });
     await user.keyboard("{Enter}");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Created EDP contract, but couldn't add EDP contract.pdf: It was deleted.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Created Orion contract, but couldn't add Orion contract.pdf: It was deleted.");
   });
 
   it("shows read-only project chips by name, never by id", async () => {
@@ -174,18 +174,18 @@ describe("folder ⋯ → New project from folder (E4)", () => {
     expect(body).toEqual({ name: "PPAs 2025", fromFolderId: "f1", uniqueName: true });
   });
 
-  const inAipla = [{ projectId: "p-a", projectName: "AIPLA", documents: 17, via: "github" as const }];
+  const inAlpha = [{ projectId: "p-a", projectName: "Alpha", documents: 17, via: "github" as const }];
 
   it("a folder already in a project asks before starting another; Cancel makes nothing", async () => {
     const user = userEvent.setup();
     route({});
     render(
-      <DocListFolder folder={folder} projects={inAipla} documents={[]} isActive={false} onSelect={vi.fn()} onDocClick={vi.fn()} />,
+      <DocListFolder folder={folder} projects={inAlpha} documents={[]} isActive={false} onSelect={vi.fn()} onDocClick={vi.fn()} />,
     );
     await user.click(screen.getByRole("button", { name: "Folder actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "New project from folder" }));
     const ask = await screen.findByRole("alertdialog", { name: "Create another project?" });
-    expect(ask).toHaveTextContent("This folder is already in AIPLA.");
+    expect(ask).toHaveTextContent("This folder is already in Alpha.");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(mockFetch).not.toHaveBeenCalled();
@@ -205,7 +205,7 @@ describe("folder ⋯ → New project from folder (E4)", () => {
       <DocListFolder
         folder={nested}
         label="pilot"
-        projects={inAipla}
+        projects={inAlpha}
         documents={[]}
         isActive={false}
         onSelect={vi.fn()}
@@ -221,16 +221,16 @@ describe("folder ⋯ → New project from folder (E4)", () => {
 
   it("the ⋯ menu lists the projects the folder is in and opens one", async () => {
     const user = userEvent.setup();
-    const two = [...inAipla, { projectId: "p-b", projectName: "Beta", documents: 2, via: "documents" as const }];
+    const two = [...inAlpha, { projectId: "p-b", projectName: "Beta", documents: 2, via: "documents" as const }];
     render(<DocListFolder folder={folder} projects={two} documents={[]} isActive={false} onSelect={vi.fn()} onDocClick={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Folder actions" }));
     expect(await screen.findByText("Projects")).toBeInTheDocument();
     // How each project holds the folder is on the row, not only in a tooltip.
-    const aipla = screen.getByRole("menuitem", { name: /AIPLA\s*Synced from GitHub · 17 documents/ });
-    expect(aipla).toHaveAttribute("title", "Open AIPLA");
+    const alpha = screen.getByRole("menuitem", { name: /Alpha\s*Synced from GitHub · 17 documents/ });
+    expect(alpha).toHaveAttribute("title", "Open Alpha");
     expect(screen.getByText("2 documents added by hand")).toBeVisible();
-    await user.click(screen.getByRole("menuitem", { name: /Beta\s*2 documents added by hand/ }));
-    expect(mockPush).toHaveBeenCalledWith("/projects/p-b");
+    // Real links, so a project can open in a new tab.
+    expect(screen.getByRole("menuitem", { name: /Beta\s*2 documents added by hand/ })).toHaveAttribute("href", "/projects/p-b");
   });
 
   it("a folder in no project has no project section", async () => {

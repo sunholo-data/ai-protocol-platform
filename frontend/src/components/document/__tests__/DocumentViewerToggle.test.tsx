@@ -40,6 +40,20 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+describe("DocumentViewer — legacy .doc", () => {
+  it("shows the text with a note to check the original", () => {
+    render(<DocumentViewer doc={doc({ originalFilename: "Offer.doc", sourceFormat: "doc" })} />);
+    expect(screen.getByRole("note")).toHaveTextContent("older Word format (.doc)");
+    expect(screen.getByText("Commercial Offer")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Styled" })).not.toBeInTheDocument();
+  });
+
+  it("shows no note for a .docx", () => {
+    render(<DocumentViewer doc={doc()} />);
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+});
+
 describe("DocumentViewer — styled/text toggle", () => {
   it("offers both views for a .docx", () => {
     render(<DocumentViewer doc={doc()} />);

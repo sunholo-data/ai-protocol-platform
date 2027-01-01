@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMyMemories, type MemoryItem } from "@/hooks/useMyMemories";
+import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { useFormat, type Formatter } from "@/i18n";
 
@@ -112,9 +113,10 @@ function MemoryRow({ memory, onDelete }: { memory: MemoryItem; onDelete: () => P
         <p className="text-foreground">{memory.fact}</p>
         {date && <p className="text-xs text-muted-foreground">Saved {date}</p>}
       </div>
-      <button
-        type="button"
-        disabled={busy}
+      <Button
+        variant="ghost"
+        size="sm"
+        pending={busy}
         onClick={async () => {
           const ok = await confirm({
             title: "Delete this memory?",
@@ -126,11 +128,12 @@ function MemoryRow({ memory, onDelete }: { memory: MemoryItem; onDelete: () => P
           setBusy(true);
           if (!(await onDelete())) setBusy(false);
         }}
-        aria-label={`Delete: ${memory.fact}`}
-        className="shrink-0 rounded px-2 py-0.5 text-xs text-muted-foreground hover:bg-red-100 hover:text-red-700 disabled:opacity-50"
+        className="h-auto gap-1 rounded px-2 py-0.5 font-normal hover:bg-red-100 hover:text-red-700"
       >
+        {/* Children (not pendingLabel) so the sr-only memory text stays in the name. */}
         {busy ? "Deleting…" : "Delete"}
-      </button>
+        <span className="sr-only">: {memory.fact}</span>
+      </Button>
     </li>
   );
 }
@@ -193,19 +196,21 @@ function ForgetEverything({ projectScoped, onConfirm }: { projectScoped: boolean
         className="w-40 rounded border bg-background px-2 py-1 text-sm"
       />
       <div className="flex gap-2">
-        <button
-          type="button"
-          disabled={busy || typed.trim().toLowerCase() !== CONFIRM_WORD}
+        <Button
+          variant="destructive-outline"
+          disabled={typed.trim().toLowerCase() !== CONFIRM_WORD}
+          pending={busy}
+          pendingLabel="Forgetting…"
           onClick={async () => {
             setBusy(true);
             const ok = await onConfirm();
             setBusy(false);
             if (ok) close();
           }}
-          className="rounded border border-destructive/40 px-3 py-1 text-destructive hover:bg-destructive/10 disabled:opacity-50"
+          className="h-auto rounded px-3 py-1 font-normal"
         >
-          {busy ? "Forgetting…" : "Forget everything"}
-        </button>
+          Forget everything
+        </Button>
         <button
           type="button"
           disabled={busy}

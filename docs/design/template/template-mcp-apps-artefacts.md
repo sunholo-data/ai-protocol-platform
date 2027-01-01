@@ -6,8 +6,8 @@
 **Scope**: Backend + Frontend + Docs + `infrastructure/mcp-sandbox/`  
 **Dependencies**: artefact-render-hook (v6.2.0 2.13 ✅), mcp-app-update-model-context (v6.1.0 1.25 ✅)  
 **Created**: 2026-05-21  
-**Last Updated**: 2026-06-05 — **plan revised + executed**: AIPLA validated spec-compliant `StaticArtefactFrame` end-to-end (sprint MCPAPP-SPEC, merged 2026-05-21); platform shipped equivalents in commits `2fa6eec` + `d16a447`. Sprint MCPAPP-AUDIT (2026-06-05) closed the test-coverage gap on `StaticArtefactFrame.test.tsx`, deleted `useSandboxedIframeMessages.ts` + tests + iframe-guide section per "no fallback" discipline, and updated ADR-013 to retire the hook recommendation. **Template sync pending** (next periodic publish).  
-**Source items**: #28 #29 #30 (CPH Uni AIPLA upstream feedback); 2026-06-05 plan revision from CPH Uni v1.1.0-feedback round confirming sprint MCPAPP-SPEC outcome
+**Last Updated**: 2026-06-05 — **plan revised + executed**: the education fork validated spec-compliant `StaticArtefactFrame` end-to-end (sprint MCPAPP-SPEC, merged 2026-05-21); platform shipped equivalents in commits `2fa6eec` + `d16a447`. Sprint MCPAPP-AUDIT (2026-06-05) closed the test-coverage gap on `StaticArtefactFrame.test.tsx`, deleted `useSandboxedIframeMessages.ts` + tests + iframe-guide section per "no fallback" discipline, and updated ADR-013 to retire the hook recommendation. **Template sync pending** (next periodic publish).  
+**Source items**: #28 #29 #30 (education-fork upstream feedback); 2026-06-05 plan revision from Education fork v1.1.0-feedback round confirming sprint MCPAPP-SPEC outcome
 
 ## Implementation Status (2026-06-05, post sprint MCPAPP-AUDIT)
 
@@ -16,7 +16,7 @@
 | Static-artefact subtree in sandbox | ✅ Shipped (commit `2fa6eec`) | [infrastructure/mcp-sandbox/serve.ts:148-181](../../../infrastructure/mcp-sandbox/serve.ts#L148) |
 | `StaticArtefactFrame.tsx` (280 LOC) | ✅ Shipped | [frontend/src/components/workspace/StaticArtefactFrame.tsx](../../../frontend/src/components/workspace/StaticArtefactFrame.tsx) |
 | `useMcpAppMessages.ts` (86 LOC) | ✅ Shipped | [frontend/src/hooks/useMcpAppMessages.ts](../../../frontend/src/hooks/useMcpAppMessages.ts) |
-| `StaticArtefactFrame.test.tsx` (10 cases) | ✅ Shipped 2026-06-05 (MCPAPP-AUDIT) | [frontend/src/components/workspace/__tests__/StaticArtefactFrame.test.tsx](../../../frontend/src/components/workspace/__tests__/StaticArtefactFrame.test.tsx) — ported from AIPLA |
+| `StaticArtefactFrame.test.tsx` (10 cases) | ✅ Shipped 2026-06-05 (MCPAPP-AUDIT) | [frontend/src/components/workspace/__tests__/StaticArtefactFrame.test.tsx](../../../frontend/src/components/workspace/__tests__/StaticArtefactFrame.test.tsx) — ported from the education fork |
 | `useMcpAppMessages.test.tsx` | ✅ Shipped | [frontend/src/hooks/__tests__/useMcpAppMessages.test.tsx](../../../frontend/src/hooks/__tests__/useMcpAppMessages.test.tsx) |
 | `_template/v1/index.html` artefact with JSON-RPC helpers | ✅ Shipped (311 LOC, single self-contained file) | [infrastructure/mcp-sandbox/artefacts/_template/v1/index.html](../../../infrastructure/mcp-sandbox/artefacts/_template/v1/index.html) |
 | `docs/ops/mcp-apps-iframe-guide.md` | ✅ Shipped (commit `d16a447`); revised 2026-06-05 to retire hook section | [docs/ops/mcp-apps-iframe-guide.md](../../ops/mcp-apps-iframe-guide.md) |
@@ -36,11 +36,11 @@ a `ui://` resource, `MCPAppToolCallRouter` passes it to `@mcp-ui/client`'s `AppR
 and `AppRenderer` internally orchestrates the spec's sandbox-proxy architecture. This path
 works and is spec-compliant.
 
-But it leaves two important gaps that AIPLA hit in sequence during the v0.1 sprint:
+But it leaves two important gaps that the education fork hit in sequence during the v0.1 sprint:
 
 **Item #28 / #30 — No paved path for static (non-agent-summoned) iframe artefacts**
 
-AIPLA's Boldkast sim is student-summoned (button click, not tool call). There is no
+The education fork's Boldkast sim is student-summoned (button click, not tool call). There is no
 `ui://` resource. `AppRenderer` cannot be used. Without a documented spec-compliant path,
 the team mounted an iframe directly with `sandbox="allow-scripts"` (no `allow-same-origin`
 per ADR-013) and used a naive `e.origin !== expectedOrigin` auth check. Because
@@ -53,14 +53,14 @@ Closer reading of the MCP Apps spec (lines 470–487) shows the sandbox-proxy ar
 bidirectionally. The template's docs scoped `AppRenderer` to agent-summoned artefacts and
 didn't surface that the proxy pattern is reusable for static artefacts.
 
-**Workaround shipped morning of 2026-05-21 (AIPLA commit `b3ac781`):**
+**Workaround shipped morning of 2026-05-21 (education-fork commit `b3ac781`):**
 - Raw iframe + window-identity auth (`e.source === iframeRef.current.contentWindow`)
 - Custom postMessage shape `{source: "boldkast", type, ...}` — off-spec at the iframe ↔ host layer
 - `useSandboxedIframeMessages` hook to centralize the gotcha
 
 This workaround was a tactical patch. ~~The on-spec path is deferred to v1.~~
 
-**Superseded same day (2026-05-21 evening, sprint MCPAPP-SPEC):** AIPLA shipped the
+**Superseded same day (2026-05-21 evening, sprint MCPAPP-SPEC):** the education fork shipped the
 spec-compliant `StaticArtefactFrame` end-to-end on branch
 `feature/mcp-app-spec-compliance` (M-signoff + merged). The off-spec hook was
 **deleted**, not kept as a defensive default — per "one way of doing things, no
@@ -116,7 +116,7 @@ that models reliably act on (not just avoid being confused by).
   injection-defence prose.
 
 **Non-Goals:**
-- Shipping a non-spec defensive fallback. AIPLA proved the spec path works locally;
+- Shipping a non-spec defensive fallback. The education fork proved the spec path works locally;
   the template ships single-path. Forks that need a defensive override for non-proxy
   contexts (debugging, dev pages) can implement their own in 50 LOC; the template
   does not bless an off-spec pattern.
@@ -136,10 +136,10 @@ that models reliably act on (not just avoid being confused by).
 | 8 | OBSERVABLE BY DEFAULT | +1 | Gotcha documented; diagnosis is now < 5 min, not 90 |
 | 9 | SECURE BY CONSTRUCTION | +1 | Origin-based auth via the proxy's real same-origin (`e.origin === sandboxOrigin`) replaces window-identity auth in an opaque-origin context — canonical web-platform pattern, not a workaround |
 | 10 | THIN CLIENT, FAT PROTOCOL | 0 | |
-| | **Net Score** | **+6** | Strong alignment — proceed (was +4 with -1 on PROTOCOL OVER CUSTOM before AIPLA validated the spec-compliant path) |
+| | **Net Score** | **+6** | Strong alignment — proceed (was +4 with -1 on PROTOCOL OVER CUSTOM before the education fork validated the spec-compliant path) |
 
 **Conflict justifications:** None. The original -1 on PROTOCOL OVER CUSTOM is removed
-in the 2026-06-05 revision: AIPLA's sprint MCPAPP-SPEC proved the spec-compliant
+in the 2026-06-05 revision: the education fork's sprint MCPAPP-SPEC proved the spec-compliant
 `StaticArtefactFrame` works end-to-end (19 tests pin spec interactions, ~715 LOC of
 new framework code, single artefact stays at ~28 KB with vanilla-JS JSON-RPC
 helpers). The template ships single-path; the off-spec workaround is not included.
@@ -148,16 +148,16 @@ helpers). The template ships single-path; the off-spec workaround is not include
 
 ### Item #28 / #30 — `StaticArtefactFrame` ships as the primary spec-compliant path
 
-> **2026-06-05 revision:** AIPLA validated this end-to-end in sprint MCPAPP-SPEC
+> **2026-06-05 revision:** the education fork validated this end-to-end in sprint MCPAPP-SPEC
 > (branch `feature/mcp-app-spec-compliance`, M-signoff + merged 2026-05-21 evening).
 > The template adopts the validated shape directly; the previously-planned
-> `useSandboxedIframeMessages` hook is **not** shipped. AIPLA itself deleted that
+> `useSandboxedIframeMessages` hook is **not** shipped. The education fork itself deleted that
 > hook on merge — single-path, no fallback.
 
 **Part A — Extend `infrastructure/mcp-sandbox/` with a "static-artefact mode"**
 
 The sandbox service today serves `/sandbox.html` (the AppRenderer-driven path) plus
-`/artefacts/<name>/v<n>/` (raw HTML serving — AIPLA's contribution). The
+`/artefacts/<name>/v<n>/` (raw HTML serving — the education fork's contribution). The
 spec-compliant story extends the sandbox to accept a `?artefact=<name>` query param:
 
 ```
@@ -170,7 +170,7 @@ inside its own same-origin context, runs the `ui/initialize` handshake on its be
 the artefact and the Host. The result: static artefacts get the same spec-compliant
 path as AppRenderer-summoned ones.
 
-**Part B — Ship `StaticArtefactFrame<TPayload>` (port from AIPLA, ~250 LOC + ~290 LOC tests)**
+**Part B — Ship `StaticArtefactFrame<TPayload>` (port from the education fork, ~250 LOC + ~290 LOC tests)**
 
 ```tsx
 // frontend/src/components/workspace/StaticArtefactFrame.tsx (~250 LOC)
@@ -197,7 +197,7 @@ same host → backend `iframe-context` endpoint.
 
 Per spec line 426 *"Note that you don't need an SDK to talk MCP with the host"*. The
 template ships starter artefact HTML with the helpers inline so the byte-budget
-concern that drove AIPLA off-spec doesn't trip the next fork:
+concern that drove the education fork off-spec doesn't trip the next fork:
 
 ```html
 <!-- infrastructure/mcp-sandbox/artefacts/<name>/v1/index.html -->
@@ -217,7 +217,7 @@ has a real origin) with:
 > mcp-sandbox same-origin context. Auth is `event.origin === sandboxOrigin` (canonical
 > web-platform pattern). Do not roll your own raw-iframe path with
 > `sandbox="allow-scripts"` only — it produces an opaque origin and forces window-identity
-> auth, which is off-spec. AIPLA tried it (M0) and deleted it (M2) once the on-spec path
+> auth, which is off-spec. The education fork tried it (M0) and deleted it (M2) once the on-spec path
 > was proven.
 
 **Part D — Document the two spec-compliant paths**
@@ -228,7 +228,7 @@ New file: `docs/ops/mcp-apps-iframe-guide.md`. Sections:
 2. **Why both work: the sandbox-proxy pattern** — explain that the proxy loads artefact HTML in its own same-origin context per spec lines 470–487, then bridges JSON-RPC bidirectionally. AppRenderer hides this; `StaticArtefactFrame` exposes it.
 3. **Writing an artefact** — the ~85-line JSON-RPC snippet, how to handle the init race, the `ping` responder, `ui/update-model-context` payload shape.
 4. **InstructionProvider framing** — pair with Item #29 (positive guidance in `_BLOCK_TEMPLATE`).
-5. **The path NOT to take** — raw iframe + `sandbox="allow-scripts"` + window-identity auth. Document why (opaque origin, off-spec), document the historical AIPLA attempt + same-day rollback as evidence that the on-spec path is the right one.
+5. **The path NOT to take** — raw iframe + `sandbox="allow-scripts"` + window-identity auth. Document why (opaque origin, off-spec), document the education fork's earlier attempt + same-day rollback as evidence that the on-spec path is the right one.
 
 ### Item #29 — Positive instructions in `wrap_with_iframe_context`
 
@@ -284,11 +284,11 @@ No new commands for this PR. The `aiplatform sessions bootstrap` command from
 | Step | File(s) | Effort |
 |------|---------|--------|
 | 1 | Extend `infrastructure/mcp-sandbox/` with `?artefact=<name>` query-param support; sandbox loads artefact HTML in its same-origin context (Part A) | 3h |
-| 2 | Port `StaticArtefactFrame.tsx` (~250 LOC) from AIPLA `feature/mcp-app-spec-compliance` branch (Part B) | 2h |
-| 3 | Port `useMcpAppMessages.ts` (~90 LOC) listener primitive from AIPLA (Part B) | 1h |
-| 4 | Port StaticArtefactFrame + useMcpAppMessages tests (~290 LOC, 19 cases pinning each spec interaction) from AIPLA | 2h |
+| 2 | Port `StaticArtefactFrame.tsx` (~250 LOC) from education-fork `feature/mcp-app-spec-compliance` branch (Part B) | 2h |
+| 3 | Port `useMcpAppMessages.ts` (~90 LOC) listener primitive from the education fork (Part B) | 1h |
+| 4 | Port StaticArtefactFrame + useMcpAppMessages tests (~290 LOC, 19 cases pinning each spec interaction) from the education fork | 2h |
 | 5 | Ship one starter artefact (`infrastructure/mcp-sandbox/artefacts/_starter/v1/index.html`) with the ~85-line vanilla-JS JSON-RPC helpers inline (Part C) | 2h |
-| 6 | Update ADR-013: drop opaque-origin sub-bullet, add origin-based-auth-via-proxy explanation; reference AIPLA's M0→M2 deletion as evidence | 0.5h |
+| 6 | Update ADR-013: drop opaque-origin sub-bullet, add origin-based-auth-via-proxy explanation; reference the education fork's M0→M2 deletion as evidence | 0.5h |
 | 7 | Write `docs/ops/mcp-apps-iframe-guide.md` (5 sections, including "the path NOT to take") | 3h |
 | 8 | Update `_BLOCK_TEMPLATE` in `iframe_context.py` with positive guidance | 1h |
 | 9 | Write `test_iframe_context.py` — assert positive guidance present in rendered block | 0.5h |
@@ -300,7 +300,7 @@ dropping the hook + hook tests removes ~3h).
 
 ## Testing Strategy
 
-- **`StaticArtefactFrame.test.tsx`** (port 19 cases from AIPLA):
+- **`StaticArtefactFrame.test.tsx`** (port 19 cases from the education fork):
   - Mount triggers `ui/initialize` POST after iframe `load` event.
   - Sandbox response with `result: {capabilities}` resolves the handshake.
   - Post-handshake `ui/notifications/initialized` notification fires.
@@ -320,10 +320,10 @@ dropping the hook + hook tests removes ~3h).
 
 ## Success Criteria
 
-- [ ] `StaticArtefactFrame.tsx` (~250 LOC) + `useMcpAppMessages.ts` (~90 LOC) ship in the template, sourced from AIPLA's `feature/mcp-app-spec-compliance` branch.
+- [ ] `StaticArtefactFrame.tsx` (~250 LOC) + `useMcpAppMessages.ts` (~90 LOC) ship in the template, sourced from the education fork's `feature/mcp-app-spec-compliance` branch.
 - [ ] `infrastructure/mcp-sandbox/` accepts `?artefact=<name>` query param and serves the named artefact's HTML in the sandbox's same-origin context.
 - [ ] Starter artefact at `infrastructure/mcp-sandbox/artefacts/_starter/v1/index.html` includes the ~85-line vanilla-JS JSON-RPC helpers (per spec line 426).
-- [ ] ADR-013 updated to describe origin-based auth via the proxy's real same-origin; opaque-origin sub-bullet retired; AIPLA M0→M2 deletion cited as evidence.
+- [ ] ADR-013 updated to describe origin-based auth via the proxy's real same-origin; opaque-origin sub-bullet retired; the education fork M0→M2 deletion cited as evidence.
 - [ ] `docs/ops/mcp-apps-iframe-guide.md` exists with all five sections including "the path NOT to take" cautionary section.
 - [ ] `_BLOCK_TEMPLATE` includes positive usage instructions alongside security warning.
 - [ ] A skill using `wrap_with_iframe_context` no longer asks users for values it already has (manual verification).

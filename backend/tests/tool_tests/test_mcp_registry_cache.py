@@ -87,4 +87,5 @@ async def test_toolset_memoises_tools_list():
 class TaggedMcpToolsetStub(registry.TaggedMcpToolset):
     def __init__(self):  # bypass McpToolset.__init__ (no live connection in tests)
         self._aitana_server_id = "srv"
-        self._tools_cache = None
+        self._per_user = False
+        self._tools_cache = {}

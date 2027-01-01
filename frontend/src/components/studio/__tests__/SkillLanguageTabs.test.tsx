@@ -1,6 +1,6 @@
 // MULTI-LANG M3 — Skill Studio's language tabs. `xx` is the made-up test locale.
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
@@ -83,17 +83,18 @@ describe("SkillLanguageTabs", () => {
     expect(save()).toBe("(no locales key)");
   });
 
-  it("arrow keys move between tabs", () => {
+  it("arrow keys move between tabs", async () => {
+    const user = userEvent.setup();
     render(<Harness />);
     const [original, xx] = screen.getAllByRole("tab");
     original.focus();
-    fireEvent.keyDown(original, { key: "ArrowRight" });
-    expect(xx.getAttribute("aria-selected")).toBe("true");
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(xx.getAttribute("aria-selected")).toBe("true"));
     expect(document.activeElement).toBe(xx);
     expect(xx.tabIndex).toBe(0);
     expect(original.tabIndex).toBe(-1);
-    fireEvent.keyDown(xx, { key: "Home" });
-    expect(original.getAttribute("aria-selected")).toBe("true");
+    await user.keyboard("{Home}");
+    await waitFor(() => expect(original.getAttribute("aria-selected")).toBe("true"));
   });
 });
 

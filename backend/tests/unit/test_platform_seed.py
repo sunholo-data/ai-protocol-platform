@@ -867,3 +867,133 @@ def test_tags_from_with_no_tags_skips_the_skill_and_says_why(tmp_path, monkeypat
     assert summary.skipped == 1
     assert summary.notes and "tags_from 'user_guide' resolved to no tags" in summary.notes[0]
     assert "notes" in summary.as_dict() and "extensions" in summary.as_dict()
+
+
+def test_seed_skip_names_leaves_rows_entirely_alone(tmp_path):
+    """LOCAL_MODE passes its curated fixture's names as skip_names: those
+    templates must be neither created (no duplicate beside the fixture row,
+    which may have a different owner) nor refreshed (the fixture strips tools
+    on purpose) nor deleted. Matches by directory OR declared name."""
+    _fake_template_dir(tmp_path, "alpha")
+    _fake_template_dir(tmp_path, "beta")
+    _fake_template_dir(tmp_path, "gamma")
+
+    with (
+        patch("admin.platform_seed.skill_config.list_skills") as mock_list,
+        patch("admin.platform_seed.skill_config.create_skill") as mock_create,
+        patch("admin.platform_seed.skill_config.update_skill") as mock_update,
+        patch("admin.platform_seed.skill_config.delete_skill") as mock_delete,
+    ):
+        mock_list.return_value = [_make_config("beta")]
+        mock_create.side_effect = lambda **kw: _make_config(name=kw["name"])
+        summary = seed(templates_root=tmp_path, skip_names=frozenset({"alpha", "beta"}))
+
+    assert summary.preserved == 2
+    assert summary.created == 1  # gamma only
+    assert [c.kwargs["name"] for c in mock_create.call_args_list] == ["gamma"]
+    mock_update.assert_not_called()
+    mock_delete.assert_not_called()
+
+
+# === Skills using an MCP server that isn't enabled in this env ===
+
+
+def _mcp_template_dir(tmp_path, name: str, servers: list[str]):
+    servers_yaml = "\n".join(f"        - {s}" for s in servers)
+    skill_dir = tmp_path / name
+    skill_dir.mkdir()
+    (skill_dir / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: >\n  Do things.\nmetadata:\n  model: pro\n"
+        f"  tools:\n    - mcp\n  toolConfigs:\n    mcp:\n      servers:\n{servers_yaml}\n---\n\nBe helpful.\n"
+    )
+
+
+def test_seed_skips_skills_whose_mcp_server_is_not_enabled(tmp_path, monkeypatch):
+    """drive-search needs the Google OAuth secrets, mounted only when _ENABLE_GOOGLE_DRIVE=true.
+    Without them every turn would answer "not set up" — keep it out of the marketplace."""
+    monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_ID", raising=False)
+    _mcp_template_dir(tmp_path, "drive-search", ["google-drive"])
+    _fake_template_dir(tmp_path, "general-assistant")
+
+    with (
+        patch("admin.platform_seed.skill_config.list_skills", return_value=[]),
+        patch("admin.platform_seed.skill_config.create_skill") as mock_create,
+        patch("admin.mcp_registry_check.verify_mcp_registry", return_value={"mcp_missing": [], "mcp_warnings": []}),
+    ):
+        mock_create.side_effect = lambda **kw: _make_config(name=kw["name"])
+        summary = seed(templates_root=tmp_path)
+
+    assert {c.kwargs["name"] for c in mock_create.call_args_list} == {"general-assistant"}
+    assert summary.skipped_disabled_server == ["drive-search"]
+    assert summary.as_dict()["skipped_disabled_server"] == ["drive-search"]
+
+
+def test_seed_creates_the_skill_when_its_server_is_enabled(tmp_path, monkeypatch):
+    monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "client-123.apps.googleusercontent.com")
+    _mcp_template_dir(tmp_path, "drive-search", ["google-drive"])
+
+    with (
+        patch("admin.platform_seed.skill_config.list_skills", return_value=[]),
+        patch("admin.platform_seed.skill_config.create_skill") as mock_create,
+        patch("admin.mcp_registry_check.verify_mcp_registry", return_value={"mcp_missing": [], "mcp_warnings": []}),
+    ):
+        mock_create.side_effect = lambda **kw: _make_config(name=kw["name"])
+        summary = seed(templates_root=tmp_path)
+
+    assert summary.created == 1
+    assert summary.skipped_disabled_server == []
+
+
+def test_seed_retires_an_already_seeded_skill_once_its_server_is_disabled(tmp_path, monkeypatch):
+    monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_ID", raising=False)
+    _mcp_template_dir(tmp_path, "drive-search", ["google-drive"])
+    row = _make_config("drive-search", managedBy="template")
+
+    with (
+        patch("admin.platform_seed.skill_config.list_skills", return_value=[row]),
+        patch("admin.platform_seed.skill_config.delete_skill", return_value=True) as mock_delete,
+        patch("admin.mcp_registry_check.verify_mcp_registry", return_value={"mcp_missing": [], "mcp_warnings": []}),
+    ):
+        seed(templates_root=tmp_path)
+
+    mock_delete.assert_called_once_with(row.skill_id)
+
+
+# === templates declaring a tool this env doesn't offer (template-tool-availability.md) ===
+
+
+def test_template_with_unavailable_tool_is_skipped_and_its_row_retired(tmp_path, monkeypatch):
+    monkeypatch.delenv("LOCAL_MODE", raising=False)
+    monkeypatch.setenv("TOOL_PACKS", "")
+    _fake_template_dir(tmp_path, "ppa-helper", metadata={"model": "gemini-2.5-flash", "tools": "[extract_ppa_clauses]"})
+    _fake_template_dir(
+        tmp_path, "general-assistant", metadata={"model": "gemini-2.5-flash", "tools": "[google_search]"}
+    )
+    stale = _make_config("ppa-helper", managedBy="template")
+
+    with (
+        patch("admin.platform_seed.skill_config.list_skills", return_value=[stale]),
+        patch("admin.platform_seed.skill_config.create_skill") as mock_create,
+        patch("admin.platform_seed.skill_config.delete_skill", return_value=True) as mock_delete,
+    ):
+        mock_create.side_effect = lambda **kw: _make_config(name=kw["name"])
+        summary = seed(templates_root=tmp_path)
+
+    assert {c.kwargs["name"] for c in mock_create.call_args_list} == {"general-assistant"}
+    assert summary.skipped_unavailable_tool == ["ppa-helper"]
+    mock_delete.assert_called_once_with(stale.skill_id)
+
+
+def test_template_with_enabled_pack_tool_is_seeded(tmp_path, monkeypatch):
+    monkeypatch.setenv("TOOL_PACKS", "energy")
+    _fake_template_dir(tmp_path, "ppa-helper", metadata={"model": "gemini-2.5-flash", "tools": "[extract_ppa_clauses]"})
+
+    with (
+        patch("admin.platform_seed.skill_config.list_skills", return_value=[]),
+        patch("admin.platform_seed.skill_config.create_skill") as mock_create,
+    ):
+        mock_create.side_effect = lambda **kw: _make_config(name=kw["name"])
+        summary = seed(templates_root=tmp_path)
+
+    assert summary.skipped_unavailable_tool == []
+    assert {c.kwargs["name"] for c in mock_create.call_args_list} == {"ppa-helper"}

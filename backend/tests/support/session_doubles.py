@@ -1,4 +1,4 @@
-"""Session doubles that enforce Vertex's ownership semantics (AIPLA #35).
+"""Session doubles that enforce Vertex's ownership semantics (fork feedback #35).
 
 `InMemorySessionService` returns ``None`` when a non-owner asks for a session.
 Real `VertexAiSessionService` **raises** — it compares the stored owner against

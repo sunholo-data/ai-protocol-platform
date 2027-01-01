@@ -344,15 +344,15 @@ describe("CompareLauncher", () => {
     renderLauncher({
       allowCompare: false,
       allowObligations: true,
-      exampleDocuments: [example({ object: "example-datastore/PPAs/longform/Google LEAP.pdf", label: "Google LEAP" })],
+      exampleDocuments: [example({ object: "example-datastore/PPAs/longform/Example Long-form.pdf", label: "Example Long-form" })],
       onOpenDocument,
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: /Google LEAP/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Example Long-form/ }));
     fireEvent.click(analyzeButton());
     // The launcher opens the document (its gs_url identity) AND runs the analysis.
     await waitFor(() => expect(onOpenDocument).toHaveBeenCalledTimes(1));
     expect(onOpenDocument).toHaveBeenCalledWith({
-      gs_url: "gs://your-project-id-test-test-llmops-bucket/example-datastore/PPAs/longform/Google LEAP.pdf",
+      gs_url: "gs://your-project-id-test-test-llmops-bucket/example-datastore/PPAs/longform/Example Long-form.pdf",
     });
     expect(triggerActionSpy).toHaveBeenCalledTimes(1);
   });

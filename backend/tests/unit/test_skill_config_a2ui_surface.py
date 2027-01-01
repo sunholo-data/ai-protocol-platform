@@ -55,9 +55,9 @@ def test_a2ui_tool_config_accepts_chat_surface():
 
 
 def test_a2ui_tool_config_accepts_fork_custom_surface():
-    """Forks (AIPLA, a tutoring fork) may declare custom surface ids."""
-    cfg = A2uiToolConfig(default_surface="aipla:teacher-grid")
-    assert cfg.default_surface == "aipla:teacher-grid"
+    """Forks (the education fork, a tutoring fork) may declare custom surface ids."""
+    cfg = A2uiToolConfig(default_surface="classroom:teacher-grid")
+    assert cfg.default_surface == "classroom:teacher-grid"
 
 
 def test_a2ui_tool_config_accepts_patch_with_workspace():

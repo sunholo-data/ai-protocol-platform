@@ -117,6 +117,14 @@ LISTING_FIELDS = [
     "createdAt",
     "updatedAt",
     "projectIds",
+    # A Drive copy's row marks (google-drive-import.md, "In the sidebar"):
+    # the updated dot, the kept-copy label, and no move/rename while linked.
+    "driveFileId",
+    "sourceState",
+    "driveUpdatedAt",
+    "driveSeenAt",
+    # Where it was saved in Drive: the row's "Move in Drive…" and "Open in Drive".
+    "driveSave",
 ]
 
 

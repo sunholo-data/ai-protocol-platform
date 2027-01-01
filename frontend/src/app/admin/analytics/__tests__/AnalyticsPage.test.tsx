@@ -170,7 +170,7 @@ describe("AnalyticsPage", () => {
     expect(screen.getByText("Events")).toBeTruthy();
     expect(screen.getByText("6")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Raw JSON" }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Raw JSON" }), { button: 0 });
     expect(screen.getByText(/Full trace payload/i)).toBeTruthy();
     expect(screen.getByText(/"session_id": "sess-1"/)).toBeTruthy();
   });

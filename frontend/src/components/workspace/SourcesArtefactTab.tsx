@@ -149,6 +149,7 @@ export function SourcesArtefactTab({
                     type="button"
                     onClick={() => void open(i, src)}
                     disabled={isPending}
+                    aria-busy={isPending || undefined}
                     aria-label={`Open ${label} in the Document tab`}
                     className="group flex w-full items-center gap-3 rounded-lg border border-border bg-muted/10 px-3 py-2.5 text-left transition-colors hover:border-primary/50 hover:bg-muted/30 disabled:opacity-70"
                   >
@@ -157,7 +158,7 @@ export function SourcesArtefactTab({
                       <DocGlyph />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary">
+                      <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary" title={label}>
                         {label}
                       </span>
                       <SourceMetadata source={src} />
@@ -206,7 +207,7 @@ export function SourcesArtefactTab({
               <>
                 {badge}
                 <div className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary">
+                  <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary" title={label}>
                     {label}
                   </span>
                   <SourceMetadata source={src} />

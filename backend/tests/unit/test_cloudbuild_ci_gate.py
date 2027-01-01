@@ -1,4 +1,4 @@
-"""The deploy pipeline must be gated on CI (v6.19.0, AIPLA #36).
+"""The deploy pipeline must be gated on CI (v6.19.0, fork feedback #36).
 
 The branch-push Cloud Build trigger and GitHub Actions CI are independent
 systems — a push fires both in parallel with nothing linking them, so a commit

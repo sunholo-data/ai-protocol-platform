@@ -50,7 +50,7 @@
 # The three image refs are read from ${IMAGE_DIR}/image_{ui,backend,toolbox},
 # written by the calling pipeline's push steps (cloudbuild.yaml) or copy steps
 # (cloudbuild.promote.yaml). They are always repo@sha256:… — deploy by DIGEST,
-# never by a branch tag (v6.20.0, AIPLA #47): a concurrent build can move a tag
+# never by a branch tag (v6.20.0, fork feedback #47): a concurrent build can move a tag
 # between the push and this deploy, and a mutable tag cannot be rolled back to.
 
 set -euo pipefail
@@ -67,7 +67,7 @@ for v in _PROJECT_ID _REGION _SERVICE_NAME _RESOURCE_PREFIX \
          _ALLOW_NEW_SERVICE _ADMIN_SEED_ALLOWED_SAS _PLATFORM_OWNER_EMAIL \
          _VERTEX_AI_SEARCH_DATASTORE_ID _VERTEX_AI_SEARCH_PROJECT _VERTEX_AI_SEARCH_LOCATION _A2A_AGENT_DOCUMENTS_BUCKET \
          _KNOWLEDGE_GCS_BUCKETS _KNOWLEDGE_SCHEDULER_OIDC_SA _KNOWLEDGE_SCHEDULER_AUDIENCE \
-         _AUTH_OPERATOR_DOMAINS _INCLUDE_DEMO_SKILLS _ENTSOE_PROJECT \
+         _AUTH_OPERATOR_DOMAINS _INCLUDE_DEMO_SKILLS _ENTSOE_PROJECT _TOOL_PACKS _TOOL_HIDE _BILLING_EXPORT_TABLE \
          _MODEL_RESIDENCY_POLICY _SLOW_STREAM_PROBE_ENABLED _COMPACTION_SECOND_PASS \
          _COMPACTION_TASKS_TARGET_URL _MEMORY_AUTOSAVE _BROWSER_SERVICE_ENABLED _BROWSER_SERVICE_URL \
          _VISUAL_EVIDENCE_ENABLED _VISUAL_EVIDENCE_ALLOWED_UIDS \
@@ -75,7 +75,8 @@ for v in _PROJECT_ID _REGION _SERVICE_NAME _RESOURCE_PREFIX \
          _VISUAL_EVIDENCE_MODEL _VISUAL_EVIDENCE_APPROVED_MODEL_REGIONS \
          _RESIDENT_AGENT_URL _RESIDENT_START_ENDPOINT _RESIDENT_AGENT_PER_USER \
          _RESIDENT_SESSION_STORY_ENABLED \
-         _RESIDENT_PUSH_BASE_URL _PUBLIC_BASE_URL; do
+         _RESIDENT_PUSH_BASE_URL _PUBLIC_BASE_URL \
+         _ENABLE_GOOGLE_DRIVE _GOOGLE_DRIVE_SECRETS _GOOGLE_WORKSPACE_PRODUCTS; do
   [ -z "${!v+set}" ] && missing+=("$v")
 done
 if [ ${#missing[@]} -gt 0 ]; then
@@ -85,7 +86,7 @@ if [ ${#missing[@]} -gt 0 ]; then
   exit 1
 fi
 
-# Deploy by DIGEST, never by the branch tag (v6.20.0, AIPLA #47): a
+# Deploy by DIGEST, never by the branch tag (v6.20.0, fork feedback #47): a
 # concurrent build can move that tag between our push and this deploy,
 # and a mutable tag cannot be rolled back to. The push steps resolved
 # these and failed the build if any was empty.
@@ -115,6 +116,14 @@ if [ "${_ENABLE_WHATSAPP}" = "true" ]; then
 fi
 if [ "${_ENABLE_EMAIL}" = "true" ]; then
   SECRETS="${SECRETS},MAILGUN_API_KEY=MAILGUN_API_KEY:latest,MAILGUN_WEBHOOK_SECRET=MAILGUN_WEBHOOK_SECRET:latest"
+fi
+# Per-user Google Drive OAuth: the client id/secret, the state-JWT signing
+# secret and the token encryption key. Off until all four secrets exist in this
+# env (mounting a missing secret fails the deploy). With it off the backend
+# answers 503 on /api/integrations/google/* and the seeder retires drive-search
+# (admin/mcp_registry_check.py GATED_SERVER_ENVS).
+if [ "${_ENABLE_GOOGLE_DRIVE}" = "true" ]; then
+  SECRETS="${SECRETS},${_GOOGLE_DRIVE_SECRETS}"
 fi
 # ENV_TIER derivation + AI_SEARCH_SRC_BUCKET remap: see YAML comment above.
 case "${_PROJECT_ID}" in
@@ -151,6 +160,16 @@ if [ -n "${_PUBLIC_BASE_URL}" ]; then
 else
   PUBLIC_BASE_URL_FLAG=""
 fi
+# Same for the Google products list (docs/design/v6.46.0/google-workspace-read-write.md):
+# empty means "drive only" in the backend, so omit it rather than set it blank.
+# The value is comma-separated, hence gcloud's alternate delimiter; spaces are
+# dropped so the unquoted expansion below stays one word.
+GOOGLE_WORKSPACE_PRODUCTS_VALUE="${_GOOGLE_WORKSPACE_PRODUCTS// /}"
+if [ -n "${GOOGLE_WORKSPACE_PRODUCTS_VALUE}" ]; then
+  GOOGLE_WORKSPACE_PRODUCTS_FLAG="--set-env-vars=^@^GOOGLE_WORKSPACE_PRODUCTS=${GOOGLE_WORKSPACE_PRODUCTS_VALUE}"
+else
+  GOOGLE_WORKSPACE_PRODUCTS_FLAG=""
+fi
 case "${ENV_TIER}" in
   dev|test) AI_SEARCH_SRC_BUCKET=${_PROJECT_ID}-${ENV_TIER}-llmops-bucket ;;
   *)        AI_SEARCH_SRC_BUCKET="" ;;
@@ -166,7 +185,7 @@ esac
 #
 # TEMPLATE-INVERT M3: operator domains are DEPLOYMENT IDENTITY and no
 # longer have a code default — backend/auth/__init__.py defaults to
-# empty so a fork cannot inherit ours (AIPLA #42). This pipeline is
+# empty so a fork cannot inherit ours (fork feedback #42). This pipeline is
 # therefore the sole supplier: without the _AUTH_OPERATOR_DOMAINS
 # substitution below, dev/test would 403 every operator, because both
 # set AUTH_REQUIRE_KNOWN_DOMAIN=1.
@@ -183,11 +202,9 @@ case "${ENV_TIER}" in
   dev|test|prod) TENANT_FALLBACK_FAIL_CLOSED=1 ;;
   *)             TENANT_FALLBACK_FAIL_CLOSED=0 ;;
 esac
-# A2A invocation auth — prod true. See YAML comment above this step.
-case "${ENV_TIER}" in
-  dev|test) A2A_INVOCATION_REQUIRE_AUTH=false ;;
-  *)        A2A_INVOCATION_REQUIRE_AUTH=true ;;
-esac
+# A2A invocation auth — required on EVERY tier. Dev and test are public URLs too,
+# and an anonymous caller there runs the agent. See the comment in cloudbuild.yaml.
+A2A_INVOCATION_REQUIRE_AUTH=true
 # Warm instances. Prod keeps ONE always-on so a customer never pays the cold
 # start; dev and test scale to zero because nobody is waiting on them and a warm
 # 3-container instance (main 1cpu/2Gi + sidecar 2cpu/4Gi + toolbox 1cpu/512Mi) is
@@ -262,6 +279,9 @@ gcloud run deploy ${_SERVICE_NAME} \
   --set-env-vars=AUTH_REQUIRE_KNOWN_DOMAIN=${AUTH_REQUIRE_KNOWN_DOMAIN} \
   --set-env-vars="^|^AUTH_OPERATOR_DOMAINS=${_AUTH_OPERATOR_DOMAINS}" \
   --set-env-vars=ENTSOE_PROJECT=${_ENTSOE_PROJECT} \
+  --set-env-vars=BILLING_EXPORT_TABLE=${_BILLING_EXPORT_TABLE} \
+  --set-env-vars="^|^TOOL_PACKS=${_TOOL_PACKS}" \
+  --set-env-vars="^|^TOOL_HIDE=${_TOOL_HIDE}" \
   --set-env-vars=TENANT_FALLBACK_FAIL_CLOSED=${TENANT_FALLBACK_FAIL_CLOSED} \
   --set-env-vars=SLOW_STREAM_PROBE_ENABLED=${_SLOW_STREAM_PROBE_ENABLED} \
   --set-env-vars=MODEL_RESIDENCY_POLICY=${_MODEL_RESIDENCY_POLICY} \
@@ -273,6 +293,7 @@ gcloud run deploy ${_SERVICE_NAME} \
   --set-env-vars=ENABLE_A2A_INVOCATION=true \
   --set-env-vars=A2A_INVOCATION_REQUIRE_AUTH=${A2A_INVOCATION_REQUIRE_AUTH} \
   ${PUBLIC_BASE_URL_FLAG} \
+  ${GOOGLE_WORKSPACE_PRODUCTS_FLAG} \
   --set-env-vars=ENABLE_A2A_FILE_INPUT=true \
   --set-env-vars=A2A_AGENT_DOCUMENTS_BUCKET=${_A2A_AGENT_DOCUMENTS_BUCKET} \
   --container=toolbox \

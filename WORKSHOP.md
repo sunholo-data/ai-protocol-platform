@@ -34,13 +34,50 @@ runtime; no Firebase, no Firestore, no Vertex AI.
 
 ## What you get in LOCAL_MODE
 
-Three demo skills, seeded into the in-memory Firestore at startup:
+At startup the in-memory Firestore gets two things:
 
-| Skill | Workshop module | What it demonstrates |
-|---|---|---|
-| **Demo Researcher** | W2 (ADK) | Plain ADK agent, AG-UI text streaming, no tools |
-| **Demo Form Builder** | W6 (A2UI) | Emits A2UI form definitions the frontend renders |
-| **Demo Map Explorer** | W7 (MCP Apps) | Placeholder — describes what cloud-mode would render |
+1. **The workshop fixture**: hand-curated demo skills, including:
+
+   | Skill | Workshop module | What it demonstrates |
+   |---|---|---|
+   | **Demo Researcher** | W2 (ADK) | Plain ADK agent, AG-UI text streaming, no tools |
+   | **Demo Form Builder** | W6 (A2UI) | Emits A2UI form definitions the frontend renders |
+   | **Demo Map Explorer** | W7 (MCP Apps) | Placeholder — describes what cloud-mode would render |
+
+2. **What a deploy seeds**: every skill under `backend/skills/templates/`
+   (a fork's own templates too) and the `mcp_servers/` catalog from
+   `backend/scripts/seed_mcp_servers.py`. It runs the same seed code a
+   deploy runs, so local matches deployed. Set `LOCAL_MODE_SEED_TEMPLATES=0`
+   to keep only the workshop fixture.
+
+The backend log reports what was seeded and anything it skipped, for
+example a skill pinned to a provider whose API key isn't set, or one whose
+MCP server has no local URL.
+
+### Building a feature locally (new skill or MCP server)
+
+You do **not** need to write to a shared env's Firestore to try a branch.
+This is the whole loop:
+
+1. Add or edit `backend/skills/templates/<name>/SKILL.md`. For a new MCP
+   server, also add it to `seed_catalog()` in
+   `backend/scripts/seed_mcp_servers.py` (and to
+   `KNOWN_SEEDABLE_SERVER_IDS`).
+2. Restart `make dev-local`. Template and seed-script edits don't trigger
+   a hot reload.
+3. Your skill is in the skill list, backed by the catalog row.
+
+If the skill is gated to a domain (`access_control: {type: domain,
+domain: example.com}`), the default `workshop@local` user can't see it.
+Set `LOCAL_MODE_USER_EMAIL=you@example.com` in `backend/.env`. The
+stub user keeps its uid; only its email and domain change. The stub only
+ever runs under LOCAL_MODE, which refuses to start on Cloud Run.
+
+What still needs a real environment: anything that calls a Google API
+on the user's behalf (per-user OAuth, Vertex AI Search, GCS documents)
+or a service with no local URL (the `browser` MCP service). For those,
+use `make dev` against **your own** dev project. Seeding a shared env
+just to test a branch leaves rows there that other people then hit.
 
 The yellow banner at the top of every page reminds you what's stubbed
 (Firestore, Firebase auth, Vertex AI Search, Cloud Trace, etc.). Data is

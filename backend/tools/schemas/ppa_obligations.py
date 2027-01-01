@@ -419,8 +419,8 @@ def apply_reviewed_settings(
 # ``[●]`` placeholder, so ``map_ppa_obligations`` correctly REFUSES to invent a
 # settlement (a wrong LD/settlement number is trust-ending). But the refusal's
 # ``unmapped`` list proves the AI extraction WORKED — it found the full
-# structure AND the per-MW LD *formulas* (Google LEAP: delay-LD "EUR 150/MW of
-# Contract Capacity per day", COD-flex LD "EUR 200/MW…"). It refuses ONLY
+# structure AND the per-MW LD *formulas* (a rate per MW of contract
+# capacity per day). It refuses ONLY
 # because the concrete VALUES are placeholders.
 #
 # So instead of a prose dead-end, the mapper returns a STRUCTURED elicitation
@@ -523,10 +523,7 @@ _ELICITATION_FIELDS: tuple[ElicitationField, ...] = (
         name="effective_date",
         type="date",
         label="Contract effective / start date",
-        help=(
-            "The contract's effective/commencement date. Anchors day 0 — every deadline is measured "
-            "from it. Template PPAs leave this a [●] placeholder, so it cannot be read from the document."
-        ),
+        help="The contract's effective or commencement date. Every deadline is measured from it.",
         resolves=["effectiveDate (day-0 anchor)"],
         required=True,
     ),
@@ -534,10 +531,7 @@ _ELICITATION_FIELDS: tuple[ElicitationField, ...] = (
         name="cod_date",
         type="date",
         label="Guaranteed Commercial Operation Date (COD)",
-        help=(
-            "The Guaranteed COD milestone deadline. The delay-LD is measured against a slip past this "
-            "date. Stated in the contract as a relative deadline with a [●] anchor."
-        ),
+        help="The guaranteed COD deadline. Delay damages are measured from a slip past this date.",
         resolves=["COD obligation deadline"],
         required=True,
     ),
@@ -547,11 +541,9 @@ _ELICITATION_FIELDS: tuple[ElicitationField, ...] = (
         label="Contract Capacity",
         unit="MW",
         help=(
-            "Contract Capacity in MW. Resolves the delay-LD the contract states per-MW — 'EUR 150/MW of "
-            "Contract Capacity per day' → penPerDay = 150 x capacity (the engine's per-day delay-damages "
-            "knob, an exact match). It ALSO implies the COD-flexibility LD 'EUR 200/MW per day' = 200 x "
-            "capacity — a DISCLOSED daily rate, surfaced as an assumption but NOT written to any engine "
-            "knob (a daily rate is not a cap; conflating them would misstate the settlement)."
+            "Contract Capacity in MW, multiplied by an assumed EUR 150/MW per day for delay damages (check your "
+            "contract's own rate). It also implies a COD-flexibility rate of EUR 200/MW per day, which is shown as an "
+            "assumption but NOT written to any engine knob: a daily rate is not a cap."
         ),
         resolves=[
             "penPerDay = 150 x capacity (delay-LD/day — engine knob)",
@@ -565,9 +557,8 @@ _ELICITATION_FIELDS: tuple[ElicitationField, ...] = (
         label="COD milestone price / amount",
         unit="EUR",
         help=(
-            "The amount attached to the COD milestone (EUR). The contract states 'EUR [●]/MWh'; supply "
-            "the milestone amount to model the payment leg. Enter 0 for a pure delivery deadline with no "
-            "payment leg (delay analysis still runs)."
+            "The amount in EUR attached to the COD milestone, not the price per MWh. Enter 0 for a pure delivery "
+            "deadline with no payment leg (delay analysis still runs)."
         ),
         resolves=["COD obligation price"],
         required=True,
@@ -593,9 +584,8 @@ _ELICITATION_FIELDS: tuple[ElicitationField, ...] = (
         unit="days",
         default=business_days_to_calendar(DEFAULT_POLICY.payWithin),
         help=(
-            "Days after delivery a payment is due. The contract says 'thirty Business Days'; the default "
-            f"{business_days_to_calendar(30)} is the calendar-day approximation (30 business days ≈ 42 "
-            "calendar days) — confirm or override it."
+            f"Days after delivery a payment is due; {business_days_to_calendar(30)} calendar days is about thirty "
+            "Business Days. Override it if your contract differs."
         ),
         resolves=["payWithin"],
         required=False,

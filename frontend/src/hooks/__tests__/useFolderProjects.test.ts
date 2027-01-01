@@ -6,7 +6,7 @@ describe("parseFolderProjects", () => {
     const body = {
       folders: {
         f1: [
-          { projectId: "p1", projectName: "AIPLA", documents: 4, via: "github" },
+          { projectId: "p1", projectName: "Alpha", documents: 4, via: "github" },
           { projectId: "", projectName: "nameless" },
           { projectId: "p2", via: "weird" },
         ],
@@ -16,7 +16,7 @@ describe("parseFolderProjects", () => {
     };
     expect(parseFolderProjects(body)).toEqual({
       f1: [
-        { projectId: "p1", projectName: "AIPLA", documents: 4, via: "github" },
+        { projectId: "p1", projectName: "Alpha", documents: 4, via: "github" },
         { projectId: "p2", projectName: "Untitled project", documents: 0, via: "documents" },
       ],
     });

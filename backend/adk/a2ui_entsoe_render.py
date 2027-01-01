@@ -77,6 +77,10 @@ def entsoe_prices_to_a2ui(typed_result: Any, tool_context: Any = None) -> list[d
     start = str(typed_result.get("start_date") or "").strip()
     end = str(typed_result.get("end_date") or "").strip()
     stats = _stats(rows)
+    # The tab shows times in the zone declared here, and in UTC without one.
+    x_axis = {"key": "ts", "label": "Time", "type": "time"}
+    if time_zone := typed_result.get("time_zone"):
+        x_axis["timeZone"] = str(time_zone)
 
     components: list[dict[str, Any]] = []
     seq = 0
@@ -91,7 +95,9 @@ def entsoe_prices_to_a2ui(typed_result: Any, tool_context: Any = None) -> list[d
     title = f"{zone} day-ahead prices"
     range_label = f"{start} → {end}" if start and end else ""
     heading_id = _add({"component": "Text", "text": title, "variant": "h4"})
-    lines = [f"{len(rows)} hourly prices"]
+    warning = str(typed_result.get("warning") or "").strip()
+    lines = [f"Warning: {warning}"] if warning else []
+    lines.append(f"{len(rows)} hourly prices")
     if range_label:
         lines.append(range_label)
     lines += [
@@ -123,10 +129,11 @@ def entsoe_prices_to_a2ui(typed_result: Any, tool_context: Any = None) -> list[d
                     # ("The shape: a declared series surface").
                     "kind": "series",
                     "title": title,
-                    "x": {"key": "ts", "label": "Time", "type": "time"},
+                    "x": x_axis,
                     "y": [{"key": "price_eur_mwh", "label": "Price", "unit": "EUR/MWh"}],
                     "rows": rows,
                     "stats": stats,
+                    **({"warning": warning} if warning else {}),
                     "sourceUri": typed_result.get("source_uri"),
                     # Kept for the citation chip's rendered date range (unchanged).
                     "biddingZone": zone,

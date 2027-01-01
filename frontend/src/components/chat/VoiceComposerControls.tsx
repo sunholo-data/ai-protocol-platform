@@ -1,6 +1,6 @@
 "use client";
 
-/** AIPLA's talk-to-type: stop recording, transcribe, review the draft, send. */
+/** The education fork's talk-to-type: stop recording, transcribe, review the draft, send. */
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, X } from "lucide-react";
 import { fetchWithAuth } from "@/lib/apiClient";

@@ -160,9 +160,15 @@ def assert_safe_tailnet_mode() -> None:
 
 
 def _user(principal: dict, *, email: str, auth_mode: str) -> User:
+    # A tailnet login is verified: Tailscale's identity provider signed the
+    # person in, tailscaled vouches for the header, and the operator listed the
+    # login in TAILNET_PRINCIPALS, so nobody can self-register one. Features that
+    # need a verified email (Google Drive connect) work for these people. A
+    # machine principal is not a person; its email is only a label.
     return User(
         uid=str(principal["uid"]),
         email=email,
+        email_verified=auth_mode == AUTH_MODE,
         domain=email.rsplit("@", 1)[1].lower() if "@" in email else "",
         group_tags=frozenset(principal.get("groupTags") or ()),
         auth_mode=auth_mode,

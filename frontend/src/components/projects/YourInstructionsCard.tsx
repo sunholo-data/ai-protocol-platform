@@ -2,6 +2,7 @@
 
 import { MAX_INSTRUCTIONS_CHARS, saveMyInstructions, useMyInstructions } from "@/hooks/useMyInstructions";
 import { InstructionsEditor } from "./InstructionsEditor";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const YOUR_INSTRUCTIONS_PLACEHOLDER =
   "I work on the quarterly planning team. Keep answers concise and include dates for action items.";
@@ -15,7 +16,11 @@ export function YourInstructionsCard({ className = "", plain = false }: { classN
   const { instructions, status, retry } = useMyInstructions();
 
   if (status === "loading") {
-    return <div role="status" aria-label="Loading your instructions" className={`h-24 animate-pulse rounded-lg bg-muted ${className}`} />;
+    return (
+      <div role="status" aria-label="Loading your instructions" className={className}>
+        <Skeleton className="h-24 rounded-lg" />
+      </div>
+    );
   }
   if (status === "error") {
     return (

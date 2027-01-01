@@ -20,6 +20,7 @@ See ``docs/design/v6.1.0/local-mode-and-workshop-readiness.md`` §313
 from __future__ import annotations
 
 import logging
+import os
 
 from fastapi import HTTPException, Request
 
@@ -36,14 +37,37 @@ WORKSHOP_USER_DOMAIN = "local"
 WORKSHOP_USER_GROUP_TAGS = frozenset({"workshop-attendee"})
 
 
+# Optional: who the stub user claims to be. A fork's skills are often gated
+# `access_control: {type: domain, domain: example.com}`, which the default
+# `workshop@local` can never see — so testing them locally used to mean seeding
+# a shared env instead. Setting this to an address on that domain makes them
+# visible. Harmless outside a laptop: the stub only runs under LOCAL_MODE, which
+# refuses to start on Cloud Run / App Engine / GKE (assert_safe_local_mode).
+LOCAL_MODE_USER_EMAIL_ENV = "LOCAL_MODE_USER_EMAIL"
+
+
+def workshop_user_email() -> str:
+    """The stub user's email: ``LOCAL_MODE_USER_EMAIL`` if it is a usable
+    address, else ``workshop@local``."""
+    raw = os.environ.get(LOCAL_MODE_USER_EMAIL_ENV, "").strip().lower()
+    if not raw:
+        return WORKSHOP_USER_EMAIL
+    local, _, domain = raw.partition("@")
+    if not local or not domain or "@" in domain:
+        logger.warning("%s=%r is not an email address — using %s", LOCAL_MODE_USER_EMAIL_ENV, raw, WORKSHOP_USER_EMAIL)
+        return WORKSHOP_USER_EMAIL
+    return raw
+
+
 def build_workshop_user() -> User:
     """Return the deterministic workshop user. Kept as a function so callers
     that mock it for tests have a single seam.
     """
+    email = workshop_user_email()
     return User(
         uid=WORKSHOP_USER_UID,
-        email=WORKSHOP_USER_EMAIL,
-        domain=WORKSHOP_USER_DOMAIN,
+        email=email,
+        domain=email.partition("@")[2],  # WORKSHOP_USER_DOMAIN ("local") for the default
         group_tags=WORKSHOP_USER_GROUP_TAGS,
     )
 
@@ -82,4 +106,5 @@ __all__ = [
     "WORKSHOP_USER_UID",
     "build_workshop_user",
     "get_current_user_local_mode",
+    "workshop_user_email",
 ]

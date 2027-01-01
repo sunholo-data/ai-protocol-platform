@@ -68,7 +68,7 @@ if not is_local_mode():
 _log = logging.getLogger(__name__)
 _log.info("logging configured at %s", _log_level)
 
-# Startup guard (v6.19.0, AIPLA #42): refuse to boot on a provably-wrong GCP
+# Startup guard (v6.19.0, fork feedback #42): refuse to boot on a provably-wrong GCP
 # project rather than logging a warning and carrying on. The old guard compared
 # against a hardcoded brand prefix and was warn-only — it fired on every
 # correctly-configured fork and was silent exactly when it mattered. See
@@ -188,10 +188,14 @@ if not is_local_mode():
         pass
 else:
     # Seed the in-memory Firestore with workshop fixture so the demo skills
-    # are visible the moment the user opens the chat UI. Idempotent.
-    from db.local_fixture import seed_local_fixture
+    # are visible the moment the user opens the chat UI, then the same
+    # mcp_servers catalog + skill templates a deploy seeds — so a branch's new
+    # skill or MCP server is testable here without touching a shared env.
+    # Both idempotent.
+    from db.local_fixture import seed_local_fixture, seed_local_templates
 
     seed_local_fixture()
+    seed_local_templates()
 
 allow_origins = os.getenv("ALLOW_ORIGINS", "").split(",") if os.getenv("ALLOW_ORIGINS") else None
 
@@ -375,6 +379,7 @@ from auth import User, get_current_user  # noqa: E402
 from auth.group_routes import router as group_auth_router  # noqa: E402
 from auth.routes import router as auth_router  # noqa: E402
 from buckets.routes import router as buckets_router  # noqa: E402
+from integrations.google_oauth.routes import router as google_oauth_router  # noqa: E402
 from internal_tasks.recompact_routes import router as internal_tasks_recompact_router  # noqa: E402
 from internal_tasks.resident_routes import router as internal_tasks_resident_router  # noqa: E402
 from notifications.routes import router as push_router  # noqa: E402
@@ -404,6 +409,7 @@ from sources.routes import router as project_sources_router  # noqa: E402
 from sources.scheduler import router as sources_scheduler_router  # noqa: E402
 from sources.webhook import router as sources_webhook_router  # noqa: E402
 from tools.browser_artefact_routes import router as browser_artefact_router  # noqa: E402
+from tools.documents.drive_routes import router as documents_drive_router  # noqa: E402
 from tools.documents.generate import router as documents_generate_router  # noqa: E402
 from tools.documents.import_by_reference import router as documents_import_router  # noqa: E402
 from tools.documents.rag_routes import router as rag_corpus_router  # noqa: E402
@@ -441,6 +447,8 @@ app.include_router(admin_compaction_second_pass_router)  # second-pass recompact
 app.include_router(internal_tasks_recompact_router)  # Cloud Tasks OIDC-gated target (1e)
 app.include_router(internal_tasks_resident_router)  # resident push webhook, per-task-token gated (M5a.2)
 app.include_router(clients_me_router)
+# Before the document routes: /api/documents/drive-copies must not be read as a doc id.
+app.include_router(documents_drive_router)  # google-drive-import.md
 app.include_router(documents_router)
 app.include_router(documents_generate_router)
 app.include_router(documents_import_router)
@@ -460,6 +468,9 @@ app.include_router(approvals_router)  # human-approvals.md: /api/approvals
 from sources.delete_approvals import register as _register_source_deletes  # noqa: E402
 
 _register_source_deletes()  # project-source-write.md W7: the AI's deletes wait for the owner
+from integrations.google_oauth.workspace_approvals import register as _register_google_workspace  # noqa: E402
+
+_register_google_workspace()  # google-workspace-read-write.md §3: Google-flagged writes wait for the person
 app.include_router(session_bootstrap_router)
 app.include_router(mcp_proxy_router)
 app.include_router(mcp_token_router)
@@ -470,6 +481,7 @@ app.include_router(a2ui_surface_data_router)
 app.include_router(a2ui_surface_direct_router)
 app.include_router(a2ui_direct_launch_router)
 app.include_router(voice_router)
+app.include_router(google_oauth_router)  # per-user Google Drive connect
 app.include_router(push_router)
 
 # Private-tier extensions (backend/private/*/routes.py) — absent from the public
@@ -967,7 +979,7 @@ async def stream_skill(
     # scraping logs. Free of charge for normal callers.
     probe_mode = request.query_params.get("probe") == "1"
 
-    # v6.19.0 (AIPLA #39): the agent events are re-joined into the tenant generator
+    # v6.19.0 (fork feedback #39): the agent events are re-joined into the tenant generator
     # before any stream-boundary filter sees them. `first_event` was pulled out
     # above only so a SkillNotFoundError could become a 404 before the stream
     # opens — that is a routing concern, not a reason for two event paths. A

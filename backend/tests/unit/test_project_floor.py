@@ -21,7 +21,7 @@ UID = "alice"
 PROJECT = {"id": "p1", "name": "Iberia portfolio review"}
 
 DOCS = {
-    "d-in": {"userId": UID, "originalFilename": "EDP.pdf", "projectIds": ["p1"]},
+    "d-in": {"userId": UID, "originalFilename": "Orion.pdf", "projectIds": ["p1"]},
     "d-out": {"userId": UID, "originalFilename": "LEAP draft.docx", "projectIds": []},
     "d-other-project": {"userId": UID, "originalFilename": "Notice.pdf", "projectIds": ["p2"]},
     "d-bob": {"userId": "bob", "originalFilename": "Bob secret.pdf", "projectIds": ["p1"]},
@@ -122,7 +122,7 @@ def test_a_source_url_outside_the_project_is_refused():
 
 def test_a_source_url_of_a_project_document_is_allowed(monkeypatch):
     monkeypatch.setattr(project_floor, "_doc_by_source_url", lambda uid, url: ("d-in", DOCS["d-in"]))
-    assert _call("extract_ppa_clauses", {"gs_url": "gs://bucket/example-datastore/PPAs/edp.pdf"}) is None
+    assert _call("extract_ppa_clauses", {"gs_url": "gs://bucket/example-datastore/PPAs/orion.pdf"}) is None
 
 
 def test_non_document_artifacts_are_not_documents():
@@ -220,10 +220,12 @@ _CLASSIFIED_SAFE = {
     "ailang_inbox_list",
     "ailang_inbox_read",
     "ailang_messages",
+    "billing_report",  # the deployment's cloud bill; platform-admin only (adk.callbacks)
     "ask_assistant",  # the user's resident agent; not a document store (see report)
     "browse",  # the web
     "entsoe_day_ahead_prices",  # market data
     "generate_document",  # writes a NEW document from the model's markdown
+    "import_drive_file",  # brings a Drive file in as a NEW document of the caller's
     "speak",  # makes a NEW recording; reads no document
     "my_context",
     "url_processing",  # the web
@@ -231,6 +233,7 @@ _CLASSIFIED_SAFE = {
     "list_documents",  # project-only in scoped chats (adk/tools.py)
 }
 _DOC_ARG_TOOLS = {
+    "save_document_to_drive",  # doc_id: saves the caller's document to their Drive
     "generate_image",
     "get_document_content",
     "extract_ppa_clauses",

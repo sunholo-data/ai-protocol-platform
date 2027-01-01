@@ -183,7 +183,7 @@ def test_token_call_runs_the_skill_as_its_owner(client):
     async def fake(**kw) -> AsyncGenerator[dict, None]:
         seen.update(kw)
         yield {"type": "TEXT_MESSAGE_CONTENT", "delta": "You logged "}
-        yield {"type": "TOOL_CALL_START", "tool_call_name": "severa_my_hours"}
+        yield {"type": "TOOL_CALL_START", "tool_call_name": "timesheets_my_hours"}
         yield {"type": "TEXT_MESSAGE_CONTENT", "delta": "31.5h."}
 
     a, b = _as_token_owner()

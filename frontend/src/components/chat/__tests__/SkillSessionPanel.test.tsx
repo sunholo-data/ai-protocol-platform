@@ -334,11 +334,11 @@ describe("SkillSessionPanel — finding your way back (2026-10-20 feedback)", ()
 
   it("filters by title once the list is long enough to need it", async () => {
     const sessions = Array.from({ length: 6 }, (_, i) =>
-      makeSession({ session_id: `s${i}`, title: i === 3 ? "EDP obligations" : `Chat ${i}` }),
+      makeSession({ session_id: `s${i}`, title: i === 3 ? "Orion obligations" : `Chat ${i}` }),
     );
     render(<SkillSessionPanel sessions={sessions} activeSessionId={null} isLoading={false} onSelectSession={vi.fn()} />);
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search conversations" }), "edp");
-    expect(screen.getByText("EDP obligations")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search conversations" }), "orion");
+    expect(screen.getByText("Orion obligations")).toBeInTheDocument();
     expect(screen.queryByText("Chat 0")).not.toBeInTheDocument();
   });
 

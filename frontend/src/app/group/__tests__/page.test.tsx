@@ -115,7 +115,9 @@ describe("/group page — happy join", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /join/i }));
     });
-    expect(screen.getByRole("button", { name: /joining/i })).toBeDisabled();
+    const joining = screen.getByRole("button", { name: /joining/i });
+    expect(joining).toBeDisabled();
+    expect(joining).toHaveAttribute("aria-busy", "true");
   });
 });
 

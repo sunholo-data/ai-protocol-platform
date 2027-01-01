@@ -1,5 +1,6 @@
 "use client";
 
+import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { DocumentPreview } from "@/components/document/DocumentPreview";
 
 const FORMAT_COLORS: Record<string, string> = {
@@ -73,11 +74,11 @@ export function DocTab({ tab, isActive, onSelect, onClose, onToggleInclude }: Do
       </button>
       {/* The selectable part is its own tab button; the checkbox and close
           button sit beside it, not inside it. */}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={isActive}
-        onClick={() => onSelect(tab.id)}
+      <TabsPrimitive.Trigger
+        value={tab.id}
+        // Radix selects on press; this covers pressing the tab that is
+        // already active, which must still bring the document back into view.
+        onClick={() => isActive && onSelect(tab.id)}
         className="flex cursor-pointer items-center gap-1.5 rounded py-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
         {tab.format && (
@@ -85,8 +86,10 @@ export function DocTab({ tab, isActive, onSelect, onClose, onToggleInclude }: Do
             {tab.format}
           </span>
         )}
-        <span className="max-w-[120px] truncate">{tab.filename}</span>
-      </button>
+        <span className="max-w-[120px] truncate" title={tab.filename}>
+          {tab.filename}
+        </span>
+      </TabsPrimitive.Trigger>
       <button
         type="button"
         aria-label={`Close ${tab.filename}`}

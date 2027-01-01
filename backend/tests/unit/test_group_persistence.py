@@ -1,4 +1,4 @@
-"""Anonymous-group codes must survive a container restart (v6.19.0, AIPLA #16).
+"""Anonymous-group codes must survive a container restart (v6.19.0, fork feedback #16).
 
 Group state used to live only in one process's memory, so a Cloud Run instance
 being recycled — or a request simply landing on a *different* instance — made a

@@ -1,4 +1,4 @@
-"""Confidentiality invariant for the AG-UI SSE boundary (v6.19.0, AIPLA #39).
+"""Confidentiality invariant for the AG-UI SSE boundary (v6.19.0, fork feedback #39).
 
 **The invariant: a tool result is privileged until something says otherwise.**
 

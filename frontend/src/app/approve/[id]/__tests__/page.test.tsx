@@ -11,13 +11,14 @@ let auth: { user: { email: string } | null; loading: boolean; signIn: () => Prom
 };
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
 vi.mock("@/components/chat/SignInRequired", () => ({ SignInRequired: () => <div>sign in please</div> }));
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "severa%3Aabc" }) }));
+const back = vi.fn();
+vi.mock("next/navigation", () => ({ useParams: () => ({ id: "timesheets%3Aabc" }), useRouter: () => ({ back }) }));
 
 import ApprovePage from "../page";
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const REQUEST = {
-  id: "severa:abc",
+  id: "timesheets:abc",
   title: "Correct 17 time entries",
   review: "17 entries · 19.5 h\nEvery entry's billing label becomes Externally invoiced 2026-10-30.",
   risk: "routine",
@@ -26,7 +27,7 @@ const REQUEST = {
   state: "pending",
   session_id: "s1",
 };
-const DECISION_URL = "/api/proxy/api/approvals/severa%3Aabc/decision";
+const DECISION_URL = "/api/proxy/api/approvals/timesheets%3Aabc/decision";
 
 beforeEach(() => {
   fetchWithAuth.mockReset();

@@ -101,6 +101,13 @@ def available_models() -> list[PickableView]:
     return out
 
 
+def runnable_ids() -> list[str]:
+    """Every registry id this deployment may run (residency + provider keys),
+    whatever ``MODEL_CHOICE`` offers in the chat. Skill Studio's model picker
+    uses it so a skill author is never offered a model that can't run here."""
+    return [m.id for m in load_models_config().models if _allowed(m.id)]
+
+
 def level_model(level: str) -> str:
     """Registry id a level (``fast``/``thorough``) runs on under this policy."""
     ref = getattr(load_models_config().choice, level)

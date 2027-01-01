@@ -107,6 +107,21 @@ describe("UploadDropZone", () => {
       expect(screen.getByText(/Upload failed \(500\)/)).toBeInTheDocument();
     });
   });
+
+  it.each(["composer", "button", "zone"] as const)("lets the user dismiss a failed upload (%s)", async (variant) => {
+    render(<UploadDropZone variant={variant} />);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(["x"], "terms.pdf", { type: "application/pdf" }));
+    xhrMock.status = 400;
+    xhrMock.responseText = JSON.stringify({ detail: "File type is not supported." });
+    xhrMock.onload?.();
+
+    const dismiss = await screen.findByRole("button", { name: "Dismiss error for terms.pdf" });
+    expect(screen.getByRole("alert")).toHaveTextContent("terms.pdf: File type is not supported.");
+    await userEvent.click(dismiss);
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
 
 describe("UploadDropZone — folder upload", () => {

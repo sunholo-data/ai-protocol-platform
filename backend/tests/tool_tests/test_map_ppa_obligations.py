@@ -1348,3 +1348,26 @@ def test_assumption_built_payload_accepted_by_real_engine():
     assert "error:" not in report, f"engine rejected assumption-built payload:\n{report}"
     assert "net:" in report, f"no settlement line:\n{report}"
     assert "COD effective: deadline=546 price=250000" in report
+
+
+def test_refusal_wording_makes_no_claims_about_the_contract():
+    """The form is the same for every contract, so its text must not say this
+    one has blank prices or dates (the assistant repeated that as fact). A
+    cached refusal gets the current wording, not the one it was stored with."""
+    from tools import map_ppa_obligations as mod
+
+    old = {
+        "error": "template-form PPAs often leave the start date blank",
+        "doc_id": "doc-1",
+        "needs_effective_date": True,
+        "needs_assumptions": True,
+        "elicitation": {"fields": [{"help": "The contract states 'EUR [●]/MWh'"}]},
+    }
+    served = json.loads(mod._restamp_elicit_seq(json.dumps(old), None))
+
+    assert served["error"] == mod._NO_EFFECTIVE_DATE
+    assert served["elicitation"]["doc_id"] == "doc-1"
+    assert "does NOT mean" in served["agent_note"]
+    shown = json.dumps([served["error"], served["elicitation"]], ensure_ascii=False)
+    for claim in ("[●]", "emplate", "contract states", "contract says"):
+        assert claim not in shown

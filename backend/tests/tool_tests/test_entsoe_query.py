@@ -126,8 +126,9 @@ async def test_returns_rows_with_source_uri_citation():
     assert result["start_date"] == "2026-06-01"
     assert result["rows"][0]["price_eur_mwh"] == 42.5
     # ts is reconstructed from the split INT columns.
-    assert result["rows"][0]["ts"] == "2026-06-01T00:00:00+00:00"
-    assert result["rows"][1]["ts"] == "2026-06-01T01:00:00+00:00"
+    assert result["rows"][0]["ts"] == "2026-06-01T00:00:00+02:00"
+    assert result["rows"][1]["ts"] == "2026-06-01T01:00:00+02:00"
+    assert result["time_zone"] == "Europe/Brussels"
     # Source URI is the citation chip target — must reference the RESOLVED zone
     # table (DK1 → the Denmark zone table) and the query parameters.
     from tools import entsoe_query
@@ -137,6 +138,66 @@ async def test_returns_rows_with_source_uri_citation():
     # The query must read the per-zone column, not a bare price column.
     called_query = fake_client.query.call_args[0][0]
     assert "Day-Ahead Price DK1" in called_query
+
+
+@pytest.mark.asyncio
+async def test_hours_are_market_time_across_clock_changes():
+    """The tables keep the CET/CEST clock, not UTC. The March hour that never
+    happened is filled with a copy of 01:00 in some tables and must be dropped."""
+    from tools.entsoe_query import entsoe_day_ahead_prices
+
+    fake_client = MagicMock()
+    fake_client.query.return_value.result.return_value = [
+        _make_bq_row(2024, 1, 15, 0, 50.0),
+        *[_make_bq_row(2024, 3, 31, h, p) for h, p in ((1, 76.83), (2, 76.83), (3, 52.68))],
+        *[_make_bq_row(2024, 10, 27, h, 10.0) for h in (1, 2, 3)],
+    ]
+    with patch("google.cloud.bigquery.Client", return_value=fake_client):
+        result = await entsoe_day_ahead_prices("FR", "2024-01-15", "2024-10-27")
+
+    assert [r["ts"] for r in result["rows"]] == [
+        "2024-01-15T00:00:00+01:00",
+        "2024-03-31T01:00:00+01:00",
+        "2024-03-31T03:00:00+02:00",
+        "2024-10-27T01:00:00+02:00",
+        "2024-10-27T02:00:00+02:00",
+        "2024-10-27T03:00:00+01:00",
+    ]
+    assert result["row_count"] == 6
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("zone", "start", "end", "warned"),
+    [
+        ("DE", "2025-10-01", "2025-10-11", True),
+        ("Germany", "2026-01-01", "2026-01-02", True),
+        ("DE", "2025-10-01", "2025-10-10", False),
+        ("DK1", "2026-01-01", "2026-01-02", False),
+    ],
+)
+async def test_known_feed_fault_is_flagged(tmp_path, monkeypatch, zone, start, end, warned):
+    from tools import entsoe_query
+
+    notes = tmp_path / "notes.json"
+    notes.write_text('{"notes": [{"zones": ["DE", "DE_LU"], "from": "2025-10-11", "to": null, "message": "Faulty."}]}')
+    monkeypatch.setattr(entsoe_query, "_FEED_NOTES_PATH", notes)
+    fake_client = MagicMock()
+    fake_client.query.return_value.result.return_value = [_make_bq_row(2026, 1, 1, 0, 50.0)]
+    with patch("google.cloud.bigquery.Client", return_value=fake_client):
+        result = await entsoe_query.entsoe_day_ahead_prices(zone, start, end)
+    assert result.get("warning") == ("Faulty." if warned else None)
+
+
+@pytest.mark.parametrize("content", [None, "not json", '{"notes": [{}]}'])
+def test_missing_or_broken_feed_notes_never_break_a_query(tmp_path, monkeypatch, content):
+    from tools import entsoe_query
+
+    notes = tmp_path / "notes.json"
+    if content is not None:
+        notes.write_text(content)
+    monkeypatch.setattr(entsoe_query, "_FEED_NOTES_PATH", notes)
+    assert entsoe_query._feed_warning("DE", "2026-01-01", "2026-01-02") is None
 
 
 @pytest.mark.asyncio

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Menu, PanelLeftClose, PanelLeftOpen, Plus, SquarePen } from "lucide-react";
 import type { Skill } from "@/types/skill";
 import { useSidebarToggle } from "@/components/shells/ShellActionsContext";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { headerControl, headerIconControl } from "./headerControls";
 import { SkillSwitcher } from "./SkillSwitcher";
@@ -18,8 +19,10 @@ interface SkillsBarProps {
   defaultSkillId?: string | null;
   /** Signed-in user's uid — their own skills group under "Your skills". */
   currentUserId?: string | null;
-  onCreateClick: () => void;
-  onConfigureClick: () => void;
+  /** Where "Create a skill" goes. Links, so they can open in a new tab. */
+  createHref: string;
+  /** Where "Edit the … skill" goes (the active skill in Skill Studio). */
+  configureHref: string;
   /** Start a fresh conversation with the active skill (drops ?session=). */
   onNewConversation: () => void;
 }
@@ -30,8 +33,8 @@ export function SkillsBar({
   isLoading,
   defaultSkillId,
   currentUserId,
-  onCreateClick,
-  onConfigureClick,
+  createHref,
+  configureHref,
   onNewConversation,
 }: SkillsBarProps) {
   const hasActiveSkill = skills.some((s) => s.skillId === activeSkillId);
@@ -88,17 +91,17 @@ export function SkillsBar({
         {isLoading ? (
           <SkillSwitcherSkeleton />
         ) : skills.length === 0 ? (
-          <button type="button" onClick={onCreateClick} className={headerControl}>
+          <Link href={createHref} className={headerControl}>
             <Plus className="h-4 w-4" aria-hidden /> Create your first skill
-          </button>
+          </Link>
         ) : (
           <SkillSwitcher
             skills={skills}
             activeSkillId={activeSkillId}
             defaultSkillId={defaultSkillId}
             currentUserId={currentUserId}
-            onEditSkill={hasActiveSkill ? onConfigureClick : undefined}
-            onCreateSkill={onCreateClick}
+            editSkillHref={hasActiveSkill ? configureHref : undefined}
+            createSkillHref={createHref}
           />
         )}
         {hasActiveSkill ? (
@@ -106,7 +109,7 @@ export function SkillsBar({
             type="button"
             onClick={onNewConversation}
             title="Start a new conversation"
-            aria-label="Start a new conversation"
+            aria-label="New chat"
             className={cn(headerControl, "hidden w-11 px-0 sm:inline-flex md:w-auto md:px-3")}
           >
             <SquarePen className="h-4 w-4" aria-hidden />
@@ -121,7 +124,7 @@ export function SkillsBar({
           type="button"
           onClick={onNewConversation}
           title="Start a new conversation"
-          aria-label="Start a new conversation"
+          aria-label="New chat"
           className={cn(headerIconControl, "border-transparent text-muted-foreground hover:text-foreground sm:hidden")}
         >
           <SquarePen className="h-5 w-5" aria-hidden />
@@ -144,8 +147,8 @@ export function SkillsBar({
 
 function SkillSwitcherSkeleton() {
   return (
-    <div className="flex items-center gap-2" data-testid="skill-tabs-skeleton">
-      <div className="h-11 w-40 animate-pulse rounded-[var(--radius)] bg-muted md:h-9" />
+    <div role="status" aria-label="Loading skills" className="flex items-center gap-2" data-testid="skill-tabs-skeleton">
+      <Skeleton className="h-11 w-40 rounded-[var(--radius)] md:h-9" />
     </div>
   );
 }

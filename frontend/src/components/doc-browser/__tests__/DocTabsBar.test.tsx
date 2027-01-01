@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { DocTabData } from "../DocTab";
@@ -41,6 +41,21 @@ describe("DocTabsBar", () => {
     const { props } = renderBar();
     await userEvent.click(screen.getByText("beta.pdf"));
     expect(props.onSelect).toHaveBeenCalledWith("d2");
+  });
+
+  it("clicking the tab that is already active still calls onSelect (brings the document back)", async () => {
+    const { props } = renderBar();
+    await userEvent.click(screen.getByText("alpha.docx"));
+    expect(props.onSelect).toHaveBeenCalledWith("d1");
+  });
+
+  it("is a labelled tab list that arrow keys move through", async () => {
+    const user = userEvent.setup();
+    const { props } = renderBar();
+    expect(screen.getByRole("tablist", { name: "Open documents" })).toBeInTheDocument();
+    screen.getAllByRole("tab")[0].focus();
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(props.onSelect).toHaveBeenCalledWith("d2"));
   });
 
   it("no longer carries the sidebar toggle (it moved to the header)", () => {

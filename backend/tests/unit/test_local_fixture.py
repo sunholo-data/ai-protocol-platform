@@ -223,3 +223,90 @@ def test_seeded_user_matches_stub_identity(monkeypatch):
     user = client.collection("users").document(WORKSHOP_USER_UID).get().to_dict()
     assert user["userId"] == WORKSHOP_USER_UID
     assert user["email"] == WORKSHOP_USER_EMAIL
+
+
+# --- seed_local_templates: LOCAL_MODE gets what a deploy seeds -------------
+
+
+def _skills(client) -> list[dict]:
+    return [d.to_dict() for d in client.collection("skills").stream()]
+
+
+def test_local_templates_seed_mcp_catalog_and_template_skills(monkeypatch):
+    """The point of the feature: a template skill + the mcp_servers catalog are
+    in LOCAL_MODE's store with no write to any shared env."""
+    monkeypatch.setenv("LOCAL_MODE", "1")
+    from admin.mcp_registry_check import KNOWN_SEEDABLE_SERVER_IDS
+    from db.firestore import get_client
+    from db.local_fixture import seed_local_fixture, seed_local_templates
+
+    seed_local_fixture()
+    summary = seed_local_templates()
+    client = get_client()
+
+    assert summary is not None and summary["failed"] == []
+    mcp_ids = {d.id for d in client.collection("mcp_servers").stream()}
+    # browser has a per-env URL and no local default, so it is the one row
+    # LOCAL_MODE can't have; every other seedable server must be present.
+    assert {"ext-apps-map", "toolbox", "maps-grounding-lite"} <= mcp_ids
+    assert mcp_ids <= set(KNOWN_SEEDABLE_SERVER_IDS)
+    names = {s["name"] for s in _skills(client)}
+    assert "general-assistant" in names  # a template, not a fixture skill
+    # A fork's own skills may declare servers it seeds with its own tooling
+    # (config/fork_mcp_servers.txt), never by seed_local; LOCAL_MODE lacks those.
+    from admin.mcp_registry_check import _fork_seedable_server_ids
+
+    fork_seeded = _fork_seedable_server_ids()
+    missing = [m for m in summary["mcp_missing"] if m.rsplit(" -> ", 1)[-1] not in fork_seeded]
+    assert missing in ([], ["web-browser -> browser"])
+
+
+def test_local_templates_never_duplicate_or_overwrite_fixture_rows(monkeypatch):
+    monkeypatch.setenv("LOCAL_MODE", "1")
+    from collections import Counter
+
+    from db.firestore import get_client
+    from db.local_fixture import LOCAL_FIXTURE_MANAGED_BY, seed_local_fixture, seed_local_templates
+
+    seed_local_fixture()
+    client = get_client()
+    before = {s["skillId"]: s for s in _skills(client)}
+    assert all(s["managedBy"] == LOCAL_FIXTURE_MANAGED_BY for s in before.values())
+
+    seed_local_templates()
+    seed_local_templates()  # a hot-reload re-boot
+    after = _skills(client)
+
+    dupes = {n: c for n, c in Counter(s["name"] for s in after).items() if c > 1}
+    assert dupes == {}
+    for skill in after:
+        if skill["skillId"] in before:
+            assert skill == before[skill["skillId"]], f"fixture row {skill['skillId']} was modified"
+
+
+def test_local_templates_opt_out(monkeypatch):
+    monkeypatch.setenv("LOCAL_MODE", "1")
+    monkeypatch.setenv("LOCAL_MODE_SEED_TEMPLATES", "0")
+    from db.firestore import get_client
+    from db.local_fixture import seed_local_templates
+
+    assert seed_local_templates() is None
+    assert list(get_client().collection("mcp_servers").stream()) == []
+
+
+def test_local_templates_no_op_when_local_mode_off(monkeypatch):
+    monkeypatch.delenv("LOCAL_MODE", raising=False)
+    from db.local_fixture import seed_local_templates
+
+    assert seed_local_templates() is None
+
+
+def test_fixture_user_doc_uses_local_mode_user_email(monkeypatch):
+    monkeypatch.setenv("LOCAL_MODE", "1")
+    monkeypatch.setenv("LOCAL_MODE_USER_EMAIL", "dev@example.com")
+    from db.firestore import get_client
+    from db.local_fixture import WORKSHOP_USER_UID, seed_local_fixture
+
+    seed_local_fixture()
+    doc = get_client().collection("users").document(WORKSHOP_USER_UID).get().to_dict()
+    assert doc["email"] == "dev@example.com"

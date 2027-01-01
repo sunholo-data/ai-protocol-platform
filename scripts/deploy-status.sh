@@ -28,8 +28,8 @@
 #
 # Read-only. Run before any promotion.
 #
-# Deployment-agnostic seams. Defaults are this deployment's; a fork overrides
-# them (env, or a sourced deploy.env) rather than editing the logic — the
+# Deployment-agnostic seams, set in the environment (or a sourced deploy.env)
+# rather than by editing the logic — the
 # read-failure classification below is the portable part, the names are not.
 #   PROJECT_FOR    printf template taking the env name  → GCP project id
 #   SERVICE_APP    the Cloud Run service carrying ui + backend
@@ -37,9 +37,9 @@
 set -uo pipefail
 
 REGION="${REGION:-europe-north1}"
-PROJECT_FOR="${PROJECT_FOR:-aipla-%s-2026}"
-SERVICE_APP="${SERVICE_APP:-aipla-v01-frontend}"
-SERVICE_EXTRA="${SERVICE_EXTRA:-aipla-v01-sandbox}"
+PROJECT_FOR="${PROJECT_FOR:?set PROJECT_FOR, e.g. my-project-%s}"
+SERVICE_APP="${SERVICE_APP:?set SERVICE_APP to the Cloud Run service name}"
+SERVICE_EXTRA="${SERVICE_EXTRA:-}"
 declare -a ENVS=("$@")
 [ $# -eq 0 ] && ENVS=(dev test prod)
 
@@ -114,20 +114,23 @@ for ENV in "${ENVS[@]}"; do
        printf "   %-9s %s\n" "!!" "$(cat "${ERRFILE}")" ;;
   esac
 
-  SB="$(describe_service "${PROJECT}" "${SERVICE_EXTRA}" \
-        'value(spec.template.spec.containers[].image)')"
-  case $? in
-    0) SBV="$(version_of "$(printf '%s' "${SB}" | tr ';' '\n' | grep '/sandbox' | head -1)")" ;;
-    1) SBV="(not deployed)" ;;
-    *) SBV="(CANNOT READ)"; READ_FAILED=1 ;;
-  esac
+  SBV=""
+  if [ -n "${SERVICE_EXTRA}" ]; then
+    SB="$(describe_service "${PROJECT}" "${SERVICE_EXTRA}" \
+          'value(spec.template.spec.containers[].image)')"
+    case $? in
+      0) SBV="$(version_of "$(printf '%s' "${SB}" | tr ';' '\n' | grep '/sandbox' | head -1)")" ;;
+      1) SBV="(not deployed)" ;;
+      *) SBV="(CANNOT READ)"; READ_FAILED=1 ;;
+    esac
+  fi
 
   [ "${ENV}" = "test" ] && FE_VER_TEST="${UIV}"
   [ "${ENV}" = "prod" ] && FE_VER_PROD="${UIV}"
 
   printf "   %-9s %s\n" "ui"      "${UIV}"
   printf "   %-9s %s\n" "backend" "${BEV}"
-  printf "   %-9s %s\n" "sandbox" "${SBV}"
+  [ -n "${SERVICE_EXTRA}" ] && printf "   %-9s %s\n" "sandbox" "${SBV}"
 
   # Serving or not. A version number is not health — prod sat on a perfectly
   # correct v0.1.4 reference while returning 500, because the images behind it

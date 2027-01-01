@@ -25,6 +25,7 @@ import { ChatPlacementForm, useChatSurfaces, type ChatSurfaceItem } from "./Chat
 import { ResultCard } from "./ResultCard";
 import { useArtifacts } from "@/providers/SurfaceRegistry";
 import { artifactsExcludingOpenableDocuments } from "@/lib/createdDocument";
+import { Skeleton } from "@/components/ui/skeleton";
 import type React from "react";
 
 interface ChatMessageListProps {
@@ -660,7 +661,7 @@ function TranscriptSkeleton() {
   return (
     <div role="status" aria-label="Loading conversation" className="space-y-6 py-2">
       {[["ml-auto w-2/3", "h-10"], ["w-5/6", "h-20"], ["ml-auto w-1/2", "h-8"]].map(([width, height], i) => (
-        <div key={i} className={`${width} ${height} motion-safe:animate-pulse rounded-lg bg-muted`} />
+        <Skeleton key={i} className={`${width} ${height} rounded-lg`} />
       ))}
     </div>
   );
@@ -668,15 +669,18 @@ function TranscriptSkeleton() {
 
 export function ChatMessageListWithSurfaces(props: ChatMessageListProps) {
   const chatSurfaces = useChatSurfaces();
-  // Workbench results get a card in the transcript under the reply that made
-  // them — the way to a result on a phone, and a reminder on a desktop.
+  // Workbench results get a card in the transcript under the reply that last
+  // changed them — the way to a result on a phone, and a reminder on a desktop.
+  // A turn that updates an existing result (a timesheet review, a sources list)
+  // moves its card down to that reply (live 2026-12-03: the phone showed only
+  // the card of a new tab, not the one the turn had changed).
   const artifacts = useArtifacts();
   const results = useMemo(
     () =>
       artifactsExcludingOpenableDocuments(artifacts.filter((a) => a.placement !== "chat")).map(
         (a): ChatSurfaceItem => ({
           surfaceId: a.surfaceId,
-          createdAt: a.createdAt,
+          createdAt: a.updatedAt,
           submitted: false,
           isConfirm: false,
           title: a.title || a.kind || "Result",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { DocTab, type DocTabData } from "./DocTab";
 
 interface DocTabsBarProps {
@@ -21,16 +21,19 @@ interface DocTabsBarProps {
  * empty strip saying so cost a row of a phone screen to state the obvious.
  */
 export function DocTabsBar({ tabs, activeTabId, onSelect, onClose, onToggleInclude }: DocTabsBarProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-
   if (tabs.length === 0) return null;
 
+  // Radix owns the keyboard model (arrows, Home/End, one tab stop). The
+  // document itself shows in the workbench's Document tab, not a panel here.
   return (
-    <div className="flex items-stretch border-b border-border bg-background">
+    <TabsPrimitive.Root
+      value={activeTabId ?? ""}
+      onValueChange={onSelect}
+      className="flex items-stretch border-b border-border bg-background"
+    >
       {/* Tab strip — horizontally scrollable, no scrollbar */}
-      <div
-        ref={scrollRef}
-        role="tablist"
+      <TabsPrimitive.List
+        aria-label="Open documents"
         className="flex min-w-0 flex-1 overflow-x-auto"
         style={{ scrollbarWidth: "none" }}
       >
@@ -44,7 +47,7 @@ export function DocTabsBar({ tabs, activeTabId, onSelect, onClose, onToggleInclu
             onToggleInclude={onToggleInclude}
           />
         ))}
-      </div>
-    </div>
+      </TabsPrimitive.List>
+    </TabsPrimitive.Root>
   );
 }

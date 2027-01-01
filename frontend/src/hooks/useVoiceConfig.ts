@@ -18,7 +18,7 @@
  * `{ tts: { provider: "browser", ... } }`. The browser-native path always
  * works so the read-aloud button never hard-fails.
  *
- * Ported from the AIPLA fork (voice-provider-abstraction), v6.6.0 M2.
+ * Ported from the education fork (voice-provider-abstraction), v6.6.0 M2.
  * Dictation is opt-in; unavailable config always disables voice input.
  */
 

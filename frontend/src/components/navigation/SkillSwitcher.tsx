@@ -121,10 +121,10 @@ interface SkillSwitcherProps {
   currentUserId?: string | null;
   /** Optional hook to notify a parent when a skill is chosen (before navigation). */
   onNavigate?: (skill: Skill) => void;
-  /** Footer action: open the active skill's settings (Skill Studio). */
-  onEditSkill?: () => void;
-  /** Footer action: start a new skill. */
-  onCreateSkill?: () => void;
+  /** Footer link: the active skill's settings (Skill Studio). */
+  editSkillHref?: string;
+  /** Footer link: start a new skill. */
+  createSkillHref?: string;
 }
 
 const FOOTER_ROW =
@@ -144,8 +144,8 @@ export function SkillSwitcher({
   defaultSkillId,
   currentUserId,
   onNavigate,
-  onEditSkill,
-  onCreateSkill,
+  editSkillHref,
+  createSkillHref,
 }: SkillSwitcherProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -213,10 +213,9 @@ export function SkillSwitcher({
     return out;
   }, [filtered, defaultSkillId, currentUserId]);
 
-  function footer(action: () => void) {
+  function closePicker() {
     setOpen(false);
     setQuery("");
-    action();
   }
 
   // A real link, so a skill can open in a new tab; a plain click also closes
@@ -324,19 +323,19 @@ export function SkillSwitcher({
             )}
           </div>
           {/* Skill actions live with the skills, not in the account menu. */}
-          {onEditSkill || onCreateSkill ? (
+          {editSkillHref || createSkillHref ? (
             <div className="mt-1 border-t border-border pt-1">
-              {onEditSkill && active ? (
-                <button type="button" className={FOOTER_ROW} onClick={() => footer(onEditSkill)}>
+              {editSkillHref && active ? (
+                <Link href={editSkillHref} className={FOOTER_ROW} onClick={closePicker}>
                   <SlidersHorizontal className="h-4 w-4 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 truncate">Edit the {skillName(active, locale)} skill</span>
-                </button>
+                </Link>
               ) : null}
-              {onCreateSkill ? (
-                <button type="button" className={FOOTER_ROW} onClick={() => footer(onCreateSkill)}>
+              {createSkillHref ? (
+                <Link href={createSkillHref} className={FOOTER_ROW} onClick={closePicker}>
                   <Plus className="h-4 w-4 text-muted-foreground" aria-hidden />
                   Create a skill
-                </button>
+                </Link>
               ) : null}
             </div>
           ) : null}

@@ -144,6 +144,16 @@ async def _forward(*, server_id: str, request: Request, user: User, method: str)
         log.info("mcp_proxy: unknown server_id=%s caller_uid=%s", server_id, user.uid)
         raise HTTPException(status_code=404, detail=f"MCP server '{server_id}' not registered")
 
+    auth = server_config.get("auth")
+    if isinstance(auth, dict) and auth.get("mode"):
+        # A per-user server's credential is the REQUESTING user's own token, attached only
+        # on the agent path (TokenBroker -> header_provider). This proxy stamps static server headers, so
+        # it must never reach such a server — not without a bearer, and never with someone else's. Any
+        # auth mode is refused (fail closed); a browser route would need its own design pass.
+        # (`auth: "google_id_token"` — a plain string — is the service-ID-token shape handled below.)
+        log.info("mcp_proxy: caller_uid=%s refused per-user server_id=%s", user.uid, server_id)
+        raise HTTPException(status_code=403, detail="This MCP server is not available through the browser proxy")
+
     if not _user_can_use_server(server_id, request):
         log.info(
             "mcp_proxy: caller_uid=%s denied access to server_id=%s (no allowlisted skill)",

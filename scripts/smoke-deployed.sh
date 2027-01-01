@@ -306,6 +306,9 @@ smoke_backend() {
   # MCP server mount: POST with a real initialize. A 200 (with JSON-RPC
   # body) or 202 proves the FastMCP sub-app is mounted correctly.
   # Content-type + Accept must match the streamable-HTTP transport spec.
+  # MCP_AUTH defaults to required, and a gcloud identity token is not an MCP
+  # credential, so the usual answer is the MCP server's own 401 challenge: that
+  # proves the mount AND the auth gate. A 404 means the mount is missing.
   code=$(curl -sS -o /tmp/smoke-body -w '%{http_code}' --max-time 20 \
     -X POST \
     -H "Authorization: Bearer $token" \
@@ -315,9 +318,11 @@ smoke_backend() {
     "${url}/mcp/") || code=000
   body=$(head -c 200 /tmp/smoke-body)
   if [[ "$code" = "200" || "$code" = "202" ]]; then
-    echo "OK   POST /mcp/ initialize -> ${code} (MCP mount serving)"
+    echo "OK   POST /mcp/ initialize -> ${code} (MCP mount serving; MCP_AUTH=optional on this env)"
+  elif [[ "$code" = "401" && "$body" == *"MCP token"* ]]; then
+    echo "OK   POST /mcp/ initialize -> 401 (MCP mount serving, token required)"
   else
-    echo "FAIL POST /mcp/ initialize -> ${code} body=${body}"
+    echo "FAIL POST /mcp/ initialize -> ${code} body=${body} (expected 200/202, or 401 asking for an MCP token)"
     fail=1
   fi
   # SESSION-MEMORY: session continuity is exercised end-to-end via the AG-UI

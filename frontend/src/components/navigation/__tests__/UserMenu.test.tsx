@@ -1,4 +1,5 @@
 import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { UserMenu } from "../UserMenu";
@@ -32,14 +33,15 @@ describe("UserMenu", () => {
     expect(auth.signIn).toHaveBeenCalledOnce();
   });
 
-  it("shows the avatar menu with name/email and Sign out when logged in", () => {
+  it("shows the avatar menu with name/email and Sign out when logged in", async () => {
     auth.user = { displayName: "Mark", email: "owner@yourcompany.com", photoURL: null };
     render(<UserMenu />);
     // Menu is closed initially — open it.
-    fireEvent.click(screen.getByLabelText("Account menu"));
-    expect(screen.getByText("Mark")).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Account menu"));
+    expect(await screen.findByText("Mark")).toBeTruthy();
     expect(screen.getByText("owner@yourcompany.com")).toBeTruthy();
-    fireEvent.click(screen.getByText("Sign out"));
+    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
     expect(auth.signOut).toHaveBeenCalledOnce();
   });
 
@@ -58,7 +60,7 @@ describe("UserMenu", () => {
       json: async () => ({ scope: "platform", domains: [] }),
     } as unknown as Response);
     render(<UserMenu />);
-    fireEvent.click(screen.getByLabelText("Account menu"));
+    await userEvent.setup().click(screen.getByLabelText("Account menu"));
     const adminLink = await screen.findByText("Admin");
     expect(adminLink.getAttribute("href")).toBe("/admin");
     // v6.16.0: asks the ROLE endpoint, not a platform-only data endpoint.
@@ -75,7 +77,7 @@ describe("UserMenu", () => {
       json: async () => ({ scope: "tenant", domains: ["energy.example"] }),
     } as unknown as Response);
     render(<UserMenu />);
-    fireEvent.click(screen.getByLabelText("Account menu"));
+    await userEvent.setup().click(screen.getByLabelText("Account menu"));
     const adminLink = await screen.findByText("Admin");
     expect(adminLink.getAttribute("href")).toBe("/admin");
   });
@@ -88,9 +90,32 @@ describe("UserMenu", () => {
       json: async () => ({ scope: "none", domains: [] }),
     } as unknown as Response);
     render(<UserMenu />);
-    fireEvent.click(screen.getByLabelText("Account menu"));
+    await userEvent.setup().click(screen.getByLabelText("Account menu"));
     // Let the probe resolve, then assert the Admin item never appears.
     await screen.findByText("Sign out");
+    await screen.findByRole("menu");
     expect(screen.queryByText("Admin")).toBeNull();
+  });
+});
+
+describe("UserMenu keyboard", () => {
+  beforeEach(() => {
+    vi.mocked(fetchWithAuth).mockResolvedValue({ ok: false, status: 403 } as Response);
+  });
+
+  it("opens from the keyboard, moves with arrows, and Esc returns focus to the avatar", async () => {
+    auth.user = { displayName: "Mark", email: "owner@yourcompany.com", photoURL: null };
+    const user = userEvent.setup();
+    render(<UserMenu />);
+    const trigger = screen.getByLabelText("Account menu");
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Settings", "Projects", "Help", "Sign out"]);
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement?.textContent).toBe("Projects");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ChatSessionSummary } from "@/hooks/useSkillSessions";
 import { groupByDate } from "@/lib/relativeTime";
 import { useFormat } from "@/i18n";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface SkillSessionPanelProps {
   sessions: ChatSessionSummary[];
@@ -40,7 +41,7 @@ interface SkillSessionPanelProps {
   /** The last "load more" failed — offer a retry under the loaded rows. */
   loadMoreFailed?: boolean;
   onLoadMore?: () => void;
-  /** Extra line under a row's title — e.g. a project chat's "used EDP.pdf",
+  /** Extra line under a row's title — e.g. a project chat's "used Orion.pdf",
    * which says why it is listed. Null for none. */
   rowNote?: (session: ChatSessionSummary) => string | null;
   /** Extra controls for one of the user's OWN rows, before Delete — e.g. the
@@ -71,9 +72,9 @@ const SEARCH_THRESHOLD = 6;
 function SessionSkeleton() {
   // Compact: 7px rows mirror the new single-line session item height.
   return (
-    <div className="space-y-1 p-1" aria-label="Loading sessions">
+    <div role="status" aria-label="Loading sessions" className="space-y-1 p-1">
       {[1, 2, 3].map((i) => (
-        <div key={i} className="h-7 animate-pulse rounded bg-muted" />
+        <Skeleton key={i} className="h-7 rounded" />
       ))}
     </div>
   );
@@ -344,7 +345,7 @@ export function SkillSessionPanel({
                       }}
                       aria-label={`Delete ${title}`}
                       title="Delete"
-                      className="shrink-0 rounded p-1 text-gray-400 opacity-0 hover:bg-red-100 hover:text-red-600 focus-visible:opacity-100 group-hover:opacity-100"
+                      className="shrink-0 rounded p-1 text-gray-400 opacity-0 hover:bg-red-100 hover:text-red-600 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                     >
                       <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
                         <path d="M3 4h10M5 4v9a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V4M7 4V3a1 1 0 0 1 1-1h0a1 1 0 0 1 1 1v1" strokeLinecap="round" strokeLinejoin="round" />

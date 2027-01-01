@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, NotebookPen } from "lucide-react";
 import { ChatMessageListWithSurfaces } from "@/components/chat/ChatMessageList";
+import { ApprovalTray } from "@/components/approvals/ApprovalTray";
 import type { DocTabData } from "@/components/doc-browser/DocTab";
 import { DocTabsBar } from "@/components/doc-browser/DocTabsBar";
 import { useVoiceConfig } from "@/hooks/useVoiceConfig";
@@ -102,13 +103,20 @@ import { HelpArtefactTab } from "@/components/workspace/HelpArtefactTab";
 import { setHelpOpener } from "@/lib/helpViewer";
 import { ClausesArtefactTab } from "@/components/workspace/ClausesArtefactTab";
 import { SeriesArtefactTab } from "@/components/workspace/SeriesArtefactTab";
+import { GOOGLE_ARTEFACT_KINDS, GoogleArtefactTab } from "@/components/workspace/google/GoogleArtefactTab";
 import { shouldShowCompareLauncher } from "@/lib/compareLauncher";
 import {
   artifactsExcludingOpenableDocuments,
   newlyCreatedDocuments,
   type CreatedDocumentRef,
 } from "@/lib/createdDocument";
-import { forgetFocusedResult, nextFocusedResult, subscribeWorkbenchFocus, subscribeWorkbenchReveal } from "@/lib/workbenchFocus";
+import {
+  forgetFocusedResult,
+  nextFocusedResult,
+  releaseUpdatedResults,
+  subscribeWorkbenchFocus,
+  subscribeWorkbenchReveal,
+} from "@/lib/workbenchFocus";
 import { DocumentPanel } from "@/components/document/DocumentPanel";
 import { LatencyHUD } from "@/components/dev/LatencyHUD";
 import { ProjectsSection } from "@/components/projects/ProjectsSection";
@@ -309,7 +317,9 @@ function WorkspaceA2uiEventRouter() {
         const artifact =
           v.artifact && typeof v.artifact === "object" ? (v.artifact as A2uiArtifact) : null;
         if (Array.isArray(v.messages) && v.messages.length > 0) {
-          registry.appendMessages(surfaceId, v.messages as A2uiV09Message[], sourceId, artifact);
+          registry.appendMessages(surfaceId, v.messages as A2uiV09Message[], sourceId, artifact, undefined, {
+            turn: true,
+          });
         }
       },
     });
@@ -405,6 +415,7 @@ function WorkbenchPane({
   projectName = null,
   onOpenSource,
   onSurfaceChatMessage,
+  chatBusy = false,
   compareOptedIn,
   directLaunchers = [],
   allowCompareLauncher,
@@ -522,6 +533,8 @@ function WorkbenchPane({
   docTabs: DocTabData[];
   /** `chat:send` surface action → post a chat message (diff "Explain this"). */
   onSurfaceChatMessage?: (text: string) => void;
+  /** A reply is running: workbench follow-ups wait for it (and say so). */
+  chatBusy?: boolean;
   /** Override the Workbench's default 4-breakpoint width scale. Pass ""
    * to let the parent control the width (used when WorkbenchPane sits
    * inside the resizable chat-row introduced 2026-06-11). */
@@ -656,9 +669,16 @@ function WorkbenchPane({
   // "New" must therefore mean *never seen in this session*. The rule lives in
   // lib/workbenchFocus.ts so it can be tested against the blink sequence
   // directly — see that file's header for the full mechanism.
+  //
+  // A result a turn has just CHANGED counts too, and the latest change wins: a
+  // turn that updated the timesheet review and also opened Knowledge sources left
+  // the new, less relevant tab in front (2026-12-03).
+  const lastUpdatedRef = useRef<Map<string, number>>(new Map());
   useEffect(() => {
+    const byChange = [...workbenchArtifacts].sort((a, b) => a.updatedAt - b.updatedAt);
+    releaseUpdatedResults(byChange, lastUpdatedRef.current, seenArtifactIdsRef.current);
     const focusId = nextFocusedResult(
-      workbenchArtifacts.map((a) => a.surfaceId),
+      byChange.map((a) => a.surfaceId),
       seenArtifactIdsRef.current,
     );
     if (focusId) onWorkbenchTabChange(focusId);
@@ -848,6 +868,28 @@ function WorkbenchPane({
         // keyed on the artifact `kind`, never on the tool name.
         // See SeriesArtefactTab / a2ui_entsoe_render.py.
         <SeriesArtefactTab surfaceId={a.surfaceId} className="h-full" />
+      ) : GOOGLE_ARTEFACT_KINDS.has(a.kind ?? "") ? (
+        // Google Calendar / Gmail / Drive: a week grid, conversations and file
+        // tiles from the structured data the backend sends beside the A2UI
+        // text (adk/a2ui_google_data.py); an older chat shows the text view.
+        <GoogleArtefactTab
+          surfaceId={a.surfaceId}
+          className="h-full"
+          onAsk={onSurfaceChatMessage}
+          busy={chatBusy}
+          onOpenDocument={onOpenCreatedDocument}
+          fallback={
+            <div className="h-full p-3">
+              <A2UISurfaceMount
+                surfaceId={a.surfaceId}
+                className="h-full"
+                sessionId={sessionId}
+                skillId={skillId}
+                onChatMessage={onSurfaceChatMessage}
+              />
+            </div>
+          }
+        />
       ) : (
         <div className="h-full p-3">
           <A2UISurfaceMount
@@ -1811,6 +1853,19 @@ function ChatShellInner({ skillId, pathPrefix, user }: ChatShellProps) {
     [sendMessage, includedDocIds, enteredViaResume, isLoading],
   );
 
+  // After an approval is decided in the tray, the chat carries on by itself:
+  // the tray holds the follow-up until any reply in progress has finished.
+  const handleApprovalFollowUp = useCallback(
+    (text: string) => {
+      lastUserMessageRef.current = text;
+      void sendMessage(text, {
+        documentIds: includedDocIds,
+        resumedSession: enteredViaResume,
+      });
+    },
+    [sendMessage, includedDocIds, enteredViaResume],
+  );
+
   // MCP App iframe → notification adapter → synthetic chat turn. Stable
   // identity (not an inline arrow) so it doesn't defeat MessageBubble's
   // React.memo on every SSE token — deps change only on doc-context/resume
@@ -1917,7 +1972,8 @@ function ChatShellInner({ skillId, pathPrefix, user }: ChatShellProps) {
     params.delete("project");
     params.delete("ask");
     const qs = params.toString();
-    router.replace(qs ? `${pathPrefix}?${qs}` : pathPrefix);
+    // The person asked to leave, so Back returns to the project.
+    router.push(qs ? `${pathPrefix}?${qs}` : pathPrefix);
   }, [router, pathPrefix, searchParams]);
 
   // Defensive auto-clear: when ANY mutation site reports a deletion via the
@@ -2334,6 +2390,8 @@ function ChatShellInner({ skillId, pathPrefix, user }: ChatShellProps) {
       {/* v6.4.0 INTERNAL-SHELL M3: in-context caption — disambiguates multi-doc
           state so the user always knows which files the agent will see next
           turn. Renders nothing when no docs are included. */}
+      {/* Approvals waiting in this chat, decided in a dialog over the chat. */}
+      <ApprovalTray sessionId={effectiveSessionId} running={isLoading} onSendMessage={handleApprovalFollowUp} />
       <InContextBadge openTabs={openTabs} includedDocIds={includedDocIds} />
       {/* One card, the way native chat apps draw it: the text on top, the
           tools in a row underneath — attach on the left, send on the right.
@@ -2666,6 +2724,8 @@ function ChatShellInner({ skillId, pathPrefix, user }: ChatShellProps) {
                 query={sidebarQuery}
                 onOpenRecent={handleOpenRecentDocument}
                 onDocClick={handleDocClick}
+                onAsk={handleSurfaceChatMessage}
+                askBusy={isLoading}
               />
             </SidebarSection>
 
@@ -2976,6 +3036,7 @@ function ChatShellInner({ skillId, pathPrefix, user }: ChatShellProps) {
           skillId={skillId}
           userUid={user.uid}
           onSurfaceChatMessage={handleSurfaceChatMessage}
+          chatBusy={isLoading}
           workbenchTabId={workbenchTabId}
           onWorkbenchTabChange={focusWorkbenchTabFromPane}
           toolCalls={mergedToolCalls}

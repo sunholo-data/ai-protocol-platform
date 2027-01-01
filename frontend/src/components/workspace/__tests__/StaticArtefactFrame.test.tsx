@@ -14,7 +14,7 @@
 //   6. Responds to ping requests with result: {}.
 //   7. Rejects messages whose origin doesn't match sandboxOrigin.
 //
-// Ported from AIPLA fork (cphu-aipla-app) feature/mcp-app-spec-compliance
+// Ported from education fork feature/mcp-app-spec-compliance
 // branch, 2026-06-05 — covers the spec-pinning gap on a workshop-critical
 // component. See [template-mcp-apps-artefacts.md].
 

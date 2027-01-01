@@ -26,7 +26,7 @@ Rules covered (see [firestore.rules](../../firestore.rules)):
       update — isSkillOwner || isAdmin  (positive owner path via check 10)
       delete — isSkillOwner || isAdmin
     [tool_permissions]
-      write  — isAdmin  (denial only; admin positive path needs owner@yourcompany.com)
+      write  — isAdmin  (denial only; admin positive path needs the aitana-admin tag)
 
 Not covered (known gaps):
     - admin-positive path on tool_permissions (no scripted admin sign-in).
@@ -94,12 +94,14 @@ def _ensure_user(email: str, password: str, claims: dict | None = None) -> str:
 
     `claims` is set verbatim (None → {} — explicitly clears stale claims from
     a previous run so the `tagged` branch isn't triggered by accident).
+
+    The address is marked verified because the rules ignore unverified ones.
     """
     try:
         user = auth.get_user_by_email(email)
-        auth.update_user(user.uid, password=password)
+        auth.update_user(user.uid, password=password, email_verified=True)
     except auth.UserNotFoundError:
-        user = auth.create_user(email=email, password=password)
+        user = auth.create_user(email=email, password=password, email_verified=True)
     auth.set_custom_user_claims(user.uid, claims or {})
     return user.uid
 

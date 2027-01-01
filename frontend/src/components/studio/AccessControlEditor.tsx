@@ -9,6 +9,7 @@
 "use client";
 
 import { useConfirm } from "@/components/ui/confirm";
+import { useAuthUser } from "@/contexts/AuthContext";
 
 type Access = {
   type?: string;
@@ -19,9 +20,9 @@ type Access = {
 
 const TYPES: { v: string; label: string }[] = [
   { v: "private", label: "Private — only you (the owner)" },
-  { v: "public", label: "Public — anyone (listed in the marketplace)" },
+  { v: "public", label: "Public — anyone, without signing in (listed in the marketplace)" },
   { v: "tagged", label: "Tagged — users who hold a group tag" },
-  { v: "domain", label: "Domain — users of an email domain" },
+  { v: "domain", label: "Domain — everyone signed in with an email at a domain (e.g. your organisation)" },
   { v: "specific", label: "Specific — a list of emails" },
 ];
 
@@ -48,6 +49,9 @@ export function AccessControlEditor({
   types?: string[];
 }) {
   const confirm = useConfirm();
+  // "Everyone in my organisation" is a Domain skill on the author's own domain,
+  // so picking Domain starts from it rather than an empty field.
+  const ownDomain = useAuthUser()?.email?.split("@")[1]?.toLowerCase() || null;
   const v = (value ?? { type: "private" }) as Access;
   const type = v.type ?? "private";
 
@@ -67,13 +71,17 @@ export function AccessControlEditor({
               const ok = await confirm({
                 title: "Make this skill public?",
                 description:
-                  "Anyone can find and use it without signing in, including its A2A agent card. Never make a skill that touches confidential content public.",
+                  "Anyone can find it without signing in: its name, description and instructions are listed in the marketplace and its A2A agent card. To share only with your organisation, choose Domain instead. Never make a skill that touches confidential content public.",
                 confirmLabel: "Make public",
                 destructive: true,
               });
               if (!ok) return; // keep the current type
             }
-            onChange({ ...v, type: nextType });
+            onChange(
+              nextType === "domain" && !v.domain
+                ? { ...v, type: nextType, domain: ownDomain }
+                : { ...v, type: nextType },
+            );
           }}
         >
           {TYPES.filter((t) => !types || types.includes(t.v) || t.v === type).map((t) => (

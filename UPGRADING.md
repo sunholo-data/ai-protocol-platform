@@ -9,6 +9,82 @@ will see, and the steps.
 
 ---
 
+## 2026-12-31 — Firestore rules need a verified email; `/a2a` needs a login everywhere
+
+**Affected:** every fork that deploys `firestore.rules` or serves `/a2a`.
+
+**What changes when you merge**
+- Rules that depend on an email address (admin, `domain`, `specific` and
+  `tagged` access, creating skills) now require `email_verified`. Google
+  sign-in is always verified; a password account may not be.
+- `domain` access compares the domain exactly. It used to be a pattern, so a
+  dot matched any character.
+- Rules admin comes only from the `aitana-admin` group tag. The hardcoded
+  address is gone.
+- `A2A_INVOCATION_REQUIRE_AUTH` is `true` on dev and test as well as prod.
+
+**What to do**
+1. Give the `aitana-admin` tag to anyone who relied on the hardcoded address.
+2. Verify the address of any password account that should keep its access.
+3. Deploy the rules: `firebase deploy --only firestore:rules`. Merging alone
+   does not change a live project.
+4. Give peers that call a dev or test `/a2a` a Bearer token; without one they
+   now get a 401.
+
+**Scripts and mail without built-in names**
+- OIDC mail needs `MAIL_FROM_EMAIL`. Without it, a deployment that has
+  `MAIL_API_KEY` and `SCW_TEM_PROJECT_ID` set answers 503 and sends nothing.
+  `MAIL_REPLY_TO` is optional and has no default.
+- `scripts/deploy-status.sh` needs `PROJECT_FOR` and `SERVICE_APP`;
+  `scripts/handoff-e2e.sh` needs `HANDOFF_PPA`.
+- `scripts/check-doc-status-drift.sh` now defaults to `docs/design` and
+  `N.N.N` numbering; set `DESIGN_ROOT` and `ITEM_RE` if yours differ.
+
+---
+
+## 2026-11-26 — Each deployment chooses which tools it offers (`_TOOL_PACKS`, `_TOOL_HIDE`)
+
+**Affected:** every fork. Tools for one customer or integration are now in
+*packs*. A pack is offered only where the deployment turns it on, so a
+deployment that uses those tools must set `_TOOL_PACKS` before it deploys
+this change. Design: `docs/design/template/template-tool-availability.md`.
+
+**What you will see when you merge**
+- The Skill Studio tool checklist (`GET /api/tools`) lists only what this
+  deployment offers:
+  - The **Energy (PPA)** tools are in pack `energy`.
+  - The **AILANG** inbox tools are in pack `ailang`.
+  - Both packs are off unless enabled.
+  - `browse` appears only with `BROWSER_SERVICE_ENABLED` on.
+  - `ask_assistant` appears only with a resident agent configured.
+  - `entsoe_day_ahead_prices` appears only with `ENTSOE_PROJECT` set.
+- Saving a skill that **adds** a tool this deployment doesn't offer is a
+  `422` (`TOOL_UNAVAILABLE`) naming the tool and why. Tools already on a
+  skill are kept, and existing skills keep running: nothing changes at agent
+  build.
+- The seeder skips a template that declares an unavailable tool
+  (`skipped_unavailable_tool`) and retires the row it seeded earlier. No
+  shipped template declares one.
+- The backend logs one line at startup listing every hidden tool and the
+  reason.
+- `LOCAL_MODE` with `TOOL_PACKS` unset offers every pack, so `make dev-local`
+  is unchanged.
+
+**What to do**
+1. If your deployment uses PPA/ENTSO-E or AILANG tools, set
+   `_TOOL_PACKS=energy`, `_TOOL_PACKS=ailang` or `_TOOL_PACKS=energy,ailang`
+   on **every** deploy trigger (branch and promote) before deploying. Private
+   forks: a private package may declare its own pack, and the startup log
+   names it. List it too if you use it.
+2. To hide a general-purpose tool your deployment doesn't support, set
+   `_TOOL_HIDE`. For example, `_TOOL_HIDE=ai_search,list_bucket_documents` on
+   a deployment with no Vertex AI Search datastore or tenant bucket.
+3. A fork-specific tool belongs in `backend/private/<pkg>/tools.py`, not in
+   `adk/tools.py`. If it is for one integration, give the package
+   `TOOL_PACK = "<name>"` and `TOOL_PACKS = {"<name>": "<one line>"}`.
+
+---
+
 ## 2026-11-09 — The MCP server refuses anonymous calls by default
 
 **Affected:** every deployed fork that never set `MCP_AUTH`. Until now it
@@ -287,6 +363,55 @@ from hermetic conformance alone.
 
 ## Dependency security
 
+**2026-12-28 — parse5 8.1.1, sqlparse 0.6.1, vite 8.3.8; a temporary Pillow exception.** New
+advisories made the security gate fail on every PR.
+
+- `parse5` moves from 7.3.0 to 8.1.1 (GHSA-wp8c-jm64-5g84, denial of service;
+  no 7.x fix). It comes in through rehype-katex, whose `hast-util-from-html`
+  moves from 2.0.3 to 2.1.0, the release that accepts parse5 8. An override
+  holds the floor. Only server rendering of chat maths uses it; browsers use
+  their own HTML parser.
+- `sqlparse` moves from 0.6.0 to 0.6.1 (CVE-2026-112307, PHP output, unused
+  here).
+- `vite` moves from 8.3.5 to 8.3.8 in the frontend and the MCP sandbox
+  (GHSA-p4f5-76q4-ffq7, critical: code execution through a dev server exposed to
+  the network). Only Vitest and its React plugin use it, so it is not in any
+  deployed build.
+- **Pillow CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9) is excepted for now.** A crafted
+  image can crash a process that runs an ImageMath integer division or modulo.
+  Nothing here uses ImageMath, and 13.0.0 is the latest release, so there is no
+  fix to take. Remove the `--ignore-vuln` line and raise Pillow once a fixed
+  release is out. Do not use ImageMath while the exception stands.
+
+**2026-12-06 — filelock 4.3.** New advisories against filelock 4.2.4 (CVE-2026-144335
+to -144405; fixed in 4.3.0, one also in 4.2.12) made the backend pip-audit gate fail
+on every PR. The backend floor rises from 4.2.1 to 4.3.0 and the lock moves to
+4.3.3; only filelock changes in `backend/uv.lock`. Its one consumer is
+huggingface-hub (1.12.0, unchanged), which resolves with 4.3.3. The CLI does
+not depend on it.
+
+**2026-12-03 — cross-spawn 7.1.2, websocket-driver 0.8.3.** New critical
+advisories made the frontend npm gate fail on every PR: cross-spawn
+(GHSA-ghv9-86vm-4v8m, via the MCP SDK) and websocket-driver (seven
+advisories, via Firebase's realtime-database client through faye-websocket).
+Overrides move cross-spawn to ^7.1.2 and the websocket-driver override from
+^0.7.5 to ^0.8.3; faye-websocket accepts any `websocket-driver>=0.5.1`. The
+frontend never loads the realtime database. The Zod 3 backport is unchanged
+and still verified by the gate.
+
+**2026-11-16 — dnspython 2.9.2, OpenTelemetry 1.45.2, soupsieve 4.** New
+advisories against already-locked packages failed the backend pip-audit gate on
+every PR. `dnspython` moves to 2.9.2 (CVE-2026-128089). The OpenTelemetry
+API/SDK override and the OTLP exporter pin move together from 1.45.1 to 1.45.2
+(CVE-2026-126360); the contrib packages follow to 0.66b2. `soupsieve` moves
+from 2.9.2 to 4.1.1: CVE-2026-126192 is fixed in 2.10.0, CVE-2026-126191 and
+-126193 in 3.0.2, and CVE-2026-126190 only in 4.0.0. beautifulsoup4 4.15.0
+accepts any `soupsieve>=1.6.1`, and the backend only calls `get_text()`; CSS
+selection was checked on the new version. Soupsieve 4 needs Python 3.11.5, so
+the backend's `requires-python` floor rises from 3.11 to 3.11.5. The image
+runs 3.12. Floors for dnspython and soupsieve join the uv constraints. The CLI
+locks none of these packages.
+
 **2026-10-31 — pyasn1 0.6.5.** The backend floor rises from 0.6.4 to 0.6.5
 for CVE-2026-119194 and CVE-2026-119197, which made the backend pip-audit gate
 fail on every PR. Only pyasn1 changes in `backend/uv.lock`; the CLI does not
@@ -370,7 +495,8 @@ including the security work in PR #78. Its follow-up above advances ADK with the
 The coordinated upgrade above resolves the OpenTelemetry finding with the
 patched stack and compatibility work, without an advisory ignore.
 
-The Python gate has one explicit exception: LiteLLM's proxy-only advisories
+The Python gate has two explicit exceptions. One is temporary: Pillow
+CVE-2026-137940, described in the 2026-12-28 entry above. The other is LiteLLM's proxy-only advisories
 (the application runs the SDK), preserving the reviewed decision in PR #78.
 Never expose a LiteLLM proxy under this exception. Upstream already locks
 Starlette 1.8.0, so the downstream's five Starlette exceptions are not copied.
@@ -405,7 +531,7 @@ HEAD. Unsupported ranges and prereleases stay open for manual review.
 ## 2026-10-01 — The template's default look is now the Sunholo brand
 
 **Affected:** every fork that styled itself by editing `frontend/src/app/globals.css`
-or `frontend/tailwind.config.ts` (Aitana, AIPLA). A fork that never touched
+or `frontend/tailwind.config.ts` (Aitana, the education fork). A fork that never touched
 them simply takes the new look.
 
 **What changed upstream**

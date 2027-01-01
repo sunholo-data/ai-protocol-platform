@@ -17,6 +17,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from adk.tool_availability import unavailable_tools
 from auth import User, admin_roles, get_current_user
 from auth.tailnet_auth import check_machine_access_control
 from db.chat_sessions import list_sessions_for_skill
@@ -218,6 +219,29 @@ def _fill_welcome_buckets(resp: SkillResponse, user: User) -> SkillResponse:
     return resp
 
 
+def _refuse_unavailable_tools(skill_metadata: dict | None, existing: list[str] | None = None) -> None:
+    """422 when a save ADDS a catalog tool this deployment doesn't offer.
+
+    Tools already on the skill are kept — an older skill must stay editable —
+    so only the newly added names are checked. Names outside the catalog
+    (``mcp``, ``structured_extraction``, toolset tools) are not refused here.
+    See docs/design/template/template-tool-availability.md.
+    """
+    tools = (skill_metadata or {}).get("tools") or []
+    kept = set(existing or [])
+    refused = unavailable_tools(t for t in tools if isinstance(t, str) and t not in kept)
+    if refused:
+        listed = "; ".join(f"{name} ({reason})" for name, reason in sorted(refused.items()))
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "TOOL_UNAVAILABLE",
+                "message": f"This deployment doesn't offer these tools: {listed}. Remove them to save the skill.",
+                "tools": refused,
+            },
+        )
+
+
 # === Routes ===
 
 
@@ -232,6 +256,7 @@ def create_skill(req: CreateSkillRequest, user: User = Depends(get_current_user)
     409 with a suggestion instead.
     """
     check_machine_access_control(user, req.access_control)
+    _refuse_unavailable_tools(req.skill_metadata)
     # Private-tier checks (e.g. a bound knowledge base must not be reachable by
     # more people than its own access allows). No-op in the public template.
     validate_skill_extensions(
@@ -399,6 +424,8 @@ def update_skill(
         raise HTTPException(status_code=403, detail="Only the skill owner or an admin can update")
 
     check_machine_access_control(user, updates.get("accessControl"))
+    if "skillMetadata" in updates:
+        _refuse_unavailable_tools(updates["skillMetadata"], list(config.skill_metadata.tools or []))
     # Validate the MERGED skill: narrowing a knowledge base is not the only way
     # to widen its reach — widening the skill's accessControl alone does too.
     validate_skill_extensions({**config.model_dump(by_alias=True, mode="json"), **updates}, user)

@@ -1,5 +1,6 @@
 "use client";
 
+import { parseApprovalHref, openApprovalInChat } from "@/lib/approvalViewer";
 import { useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -54,7 +55,7 @@ export function ChatMarkdown({ content, navigateToBlock }: ChatMarkdownProps) {
     return { processedContent: processed, svgBlocks: blocks };
   }, [content]);
 
-  // MEMOISED, and that is load-bearing (v6.19.0, AIPLA #44).
+  // MEMOISED, and that is load-bearing (v6.19.0, fork feedback #44).
   //
   // react-markdown treats each entry in `components` as a React element TYPE.
   // A fresh object identity per render therefore makes React REMOUNT the whole
@@ -82,6 +83,22 @@ export function ChatMarkdown({ content, navigateToBlock }: ChatMarkdownProps) {
         h.startsWith("https://") || h.startsWith("http://") ? h : null;
       if (safePdf && safePdf.toLowerCase().endsWith(".pdf")) {
         return <PDFCard url={safePdf} />;
+      }
+      // Approve links (`/approve/<id>`, from a tool that needs a person's
+      // approval) open as a dialog over the chat; without a chat, the page.
+      const approvalId = parseApprovalHref(h);
+      if (approvalId) {
+        return (
+          <a
+            href={h}
+            onClick={(e) => {
+              if (openApprovalInChat(approvalId)) e.preventDefault();
+            }}
+            className="text-primary underline underline-offset-2 hover:no-underline"
+          >
+            {children}
+          </a>
+        );
       }
       // Help links (`/help/<page>#<section>`, from the guide skill) open the
       // page in the workbench Help tab when the chat has one, else a new tab.

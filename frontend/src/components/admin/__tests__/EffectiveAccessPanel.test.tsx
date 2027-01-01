@@ -141,6 +141,7 @@ describe("EffectiveAccessPanel", () => {
     render(<EffectiveAccessPanel domain="customer.example" />);
     await submit();
     await waitFor(() => expect(screen.getByRole("button", { name: "Checking…" })).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Checking…" }).getAttribute("aria-busy")).toBe("true");
     release({ ok: true, status: 200, json: async () => ({ skillVisibility: PLANE }) } as unknown as Response);
   });
 

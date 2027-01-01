@@ -1590,7 +1590,7 @@ describe("useSkillAgent — model reliability events (M3)", () => {
   });
 });
 
-// Activity progress: a 2026-10-30 Severa turn spent ~6 min across 15 model
+// Activity progress: a 2026-10-30 timesheet turn spent ~6 min across 15 model
 // calls (6 of them stalled) with nothing in Activity to say where the time went.
 describe("useSkillAgent — model progress for Activity", () => {
   it("MODEL_CALL opens a wait that the model's first output closes", () => {

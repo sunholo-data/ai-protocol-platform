@@ -9,7 +9,7 @@ surfaces:
   - frontend/src/components/chat/SkillSessionPanel.tsx
   - frontend/src/components/chat/RecentConversations.tsx
   - frontend/src/components/chat/StreamErrorBanner.tsx
-reviewed: 2026-10-27
+reviewed: 2026-11-26
 ---
 
 In {{appName}} you chat with **skills**: assistants that are each set up for one kind of work, such as research, reviewing contracts or answering questions about a project. The page has three parts: the header with the skill you're talking to, the sidebar with your projects, past conversations and files, and the conversation itself.
@@ -65,6 +65,8 @@ Each skill picks its own AI model, and that's right for most questions. To chang
 - **Thorough**: slower, for hard problems.
 
 Each choice shows the name of the model it uses. While a chat isn't on Auto, its choice appears next to the **+**; click its **×** to go back to Auto. The choice stays with that chat, and a new chat starts on Auto.
+
+You can change the model at any point in a chat, as often as you like, and back again. The conversation so far carries over, so the new model picks up where the last one left off.
 
 To choose a particular model by name, turn on **Choose a specific model** under **Settings** → **Models**. The **Model** menu then also lists every model your workspace allows.
 

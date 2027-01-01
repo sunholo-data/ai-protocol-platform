@@ -170,6 +170,7 @@ export function DrawerChatPane({
               }
             }}
             rows={1}
+            aria-label="Message"
             placeholder={placeholder}
             className="max-h-48 min-w-0 flex-1 resize-none overflow-y-auto rounded-md border px-3 py-2 text-base md:text-sm"
             disabled={isLoading}

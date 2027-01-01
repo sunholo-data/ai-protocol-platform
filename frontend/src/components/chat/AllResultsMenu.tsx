@@ -52,7 +52,9 @@ export function AllResultsMenu({
           )}
           {results.map((r) => (
             <DropdownMenu.Item key={r.surfaceId} className={ITEM} onSelect={() => onOpen(r.surfaceId)}>
-              <span className="min-w-0 flex-1 truncate">{r.title || r.kind || "Result"}</span>
+              <span className="min-w-0 flex-1 truncate" title={r.title || r.kind || "Result"}>
+                {r.title || r.kind || "Result"}
+              </span>
               {r.createdAt ? (
                 <span className="shrink-0 text-xs text-muted-foreground">{fmt.relative(r.createdAt, now)}</span>
               ) : null}
@@ -61,7 +63,9 @@ export function AllResultsMenu({
           {documentName ? (
             <DropdownMenu.Item className={ITEM} onSelect={() => onOpen("document")}>
               <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{documentName}</span>
+              <span className="min-w-0 flex-1 truncate" title={documentName}>
+                {documentName}
+              </span>
             </DropdownMenu.Item>
           ) : null}
           <DropdownMenu.Separator className="my-1 h-px bg-border" />

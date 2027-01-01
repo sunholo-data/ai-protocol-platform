@@ -15,16 +15,30 @@ What gets seeded:
 - 1 demo parsed Markdown document so the document-analyst skill has
   something to point at.
 
+Every fixture skill is stamped ``managedBy: "local_fixture"`` so the template
+seed below never overwrites or duplicates it (it is curated for LOCAL_MODE on
+purpose, e.g. tools stripped so it chats with no GCP).
+
+``seed_local_templates`` (also called at boot) then gives LOCAL_MODE what a
+deployed env gets: the ``mcp_servers/`` catalog and every skill under
+``skills/templates/`` — including a fork's own templates. A new skill or MCP
+server therefore shows up locally on the next backend restart, with no write
+to any shared env.
+
 Only call from inside the LOCAL_MODE startup hook — do NOT use this in
 cloud mode, it would write to real Firestore.
 """
 
 from __future__ import annotations
 
+import contextlib
+import io
 import logging
+import os
 import time
 from pathlib import Path
 
+from auth.local_mode_stub import workshop_user_email
 from config.local_mode import is_local_mode
 from skills.platform import PLATFORM_OWNER_UID
 
@@ -36,6 +50,14 @@ WORKSHOP_USER_EMAIL = "workshop@local"
 WORKSHOP_USER_DISPLAY_NAME = "Workshop Attendee"
 
 _TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "skills" / "templates"
+
+# Provenance stamp on fixture skills. seed_local_templates passes every name
+# carrying it to platform_seed as skip_names, so the template seed never
+# overwrites a curated fixture row or lands a duplicate beside it.
+LOCAL_FIXTURE_MANAGED_BY = "local_fixture"
+
+# Set to 0 to keep the bare workshop fixture (skip the template/MCP seed).
+SEED_TEMPLATES_ENV = "LOCAL_MODE_SEED_TEMPLATES"
 
 
 def _load_template_instructions(name: str) -> str:
@@ -82,7 +104,7 @@ def seed_local_fixture() -> None:
         client.collection("users").document(WORKSHOP_USER_UID).set(
             {
                 "userId": WORKSHOP_USER_UID,
-                "email": WORKSHOP_USER_EMAIL,
+                "email": workshop_user_email(),
                 "displayName": WORKSHOP_USER_DISPLAY_NAME,
                 "createdAt": now,
                 "groupTags": ["workshop-attendee"],
@@ -93,6 +115,7 @@ def seed_local_fixture() -> None:
     skills = list(client.collection("skills").stream())
     if not skills:
         for skill in _demo_skills(now):
+            skill.setdefault("managedBy", LOCAL_FIXTURE_MANAGED_BY)
             client.collection("skills").document(skill["skillId"]).set(skill)
 
     # ---- demo document ---------------------------------------------------
@@ -141,6 +164,68 @@ def seed_local_fixture() -> None:
 
     counts = client.snapshot_size() if hasattr(client, "snapshot_size") else {}
     logger.info("LOCAL_MODE fixture seeded: %s", counts)
+
+
+def seed_local_templates() -> dict | None:
+    """Seed the MCP catalog + every skill template into the in-memory store.
+
+    Runs the SAME code a deploy runs (``scripts/seed_mcp_servers.seed_catalog``
+    and ``admin.platform_seed.seed``), so LOCAL_MODE matches a deployed env by
+    construction instead of by a hand-kept list. Idempotent — template skills
+    are refreshed from disk on every boot, so an edited SKILL.md shows up on
+    the next restart. Never raises: a failure is logged loudly and LOCAL_MODE
+    still boots with the fixture.
+
+    Returns the seed summary (``None`` when skipped or failed).
+    """
+    if not is_local_mode():
+        logger.debug("seed_local_templates: LOCAL_MODE off, skipping")
+        return None
+    if os.environ.get(SEED_TEMPLATES_ENV, "1").strip().lower() in ("0", "false", "no", "off"):
+        logger.info("LOCAL_MODE: %s=0 — template skills + MCP catalog not seeded", SEED_TEMPLATES_ENV)
+        return None
+
+    # MCP rows first: the skill seed's post-check flags any declared server it
+    # can't find, and it should only flag what genuinely can't run here.
+    try:
+        from scripts.seed_mcp_servers import seed_local as seed_local_mcp_servers
+
+        with contextlib.redirect_stdout(io.StringIO()):  # the CLI's per-row prints
+            seed_local_mcp_servers()
+    except Exception:
+        logger.exception("LOCAL_MODE: seeding the mcp_servers catalog failed")
+
+    try:
+        from admin import platform_seed
+        from db.firestore import get_client
+
+        fixture_names = frozenset(
+            row.get("name")
+            for row in (d.to_dict() or {} for d in get_client().collection("skills").stream())
+            if row.get("managedBy") == LOCAL_FIXTURE_MANAGED_BY and row.get("name")
+        )
+        summary = platform_seed.seed(skip_names=fixture_names).as_dict()
+    except Exception:
+        logger.exception("LOCAL_MODE: seeding skill templates failed — only the workshop fixture is available")
+        return None
+
+    logger.info(
+        "LOCAL_MODE templates seeded: created=%s refreshed=%s preserved=%s skipped=%s",
+        summary["created"],
+        summary["refreshed"],
+        summary["preserved"],
+        summary["skipped"],
+    )
+    for key, why in (
+        ("failed", "failed to parse/seed"),
+        ("skipped_disabled_provider", "not seeded — provider key not set"),
+        ("mcp_missing", "will fail when opened — MCP server has no local row"),
+    ):
+        if summary.get(key):
+            logger.warning("LOCAL_MODE templates %s: %s", why, summary[key])
+    for note in summary.get("notes") or []:
+        logger.info("LOCAL_MODE templates: %s", note)
+    return summary
 
 
 def _demo_skills(now: float) -> list[dict]:

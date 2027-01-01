@@ -334,16 +334,16 @@ function StudioInner({ skillId }: { skillId: string }) {
       )}
 
       <div className="flex shrink-0 justify-center border-b py-2 md:hidden">
-        <div className="inline-flex rounded-full bg-muted p-1" role="tablist" aria-label="Editor or copilot">
+        {/* A view switch, not tabs: on wider screens both panes show at once. */}
+        <div className="inline-flex rounded-full bg-muted p-1" role="group" aria-label="Editor or copilot">
           {(["editor", "copilot"] as const).map((pane) => (
             <button
               key={pane}
               type="button"
-              role="tab"
-              aria-selected={mobilePane === pane}
+              aria-pressed={mobilePane === pane}
               onClick={() => setMobilePane(pane)}
               className={
-                "min-h-[36px] rounded-full px-5 text-sm font-medium capitalize transition-colors " +
+                "min-h-[36px] rounded-full px-5 text-sm font-medium capitalize transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
                 (mobilePane === pane ? "bg-background text-foreground ring-1 ring-border" : "text-muted-foreground")
               }
             >
@@ -734,6 +734,7 @@ function AvatarPicker({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-md border px-3 py-2 text-sm"
+        aria-label="Avatar image URL"
         placeholder="Or paste an image URL: https://…"
       />
     </div>
@@ -1046,8 +1047,9 @@ const PROVIDER_LABELS: Record<string, string> = {
 const PROVIDER_ORDER = ["anthropic", "openai", "google"];
 
 /** Language-model picker, sourced from GET /api/models. Offers the logical tiers
- * (residency-aware, recommended) PLUS every specific model grouped by provider,
- * so a skill can pin an exact model (e.g. gpt-5-6-sol, claude-opus-4-8). */
+ * (residency-aware, recommended) PLUS every specific model this deployment can
+ * run (GET /api/models/choice → `allowed`), grouped by provider, so a skill can
+ * pin an exact model (e.g. gpt-5-6-sol, claude-opus-4-8) where it is allowed. */
 function ModelTierPicker({
   value,
   onChange,
@@ -1060,9 +1062,17 @@ function ModelTierPicker({
 
   useEffect(() => {
     let cancelled = false;
+    // /api/models is the whole registry; /api/models/choice (signed-in) says
+    // which of those this deployment can actually run — residency policy and
+    // mounted provider keys. Without it the list stays unfiltered.
+    const allowedIds = fetchWithAuth("/api/proxy/api/models/choice")
+      .then((r) => (r.ok ? (r.json() as Promise<{ allowed?: string[] }>) : null))
+      .then((c) => (c?.allowed?.length ? new Set(c.allowed) : null))
+      .catch(() => null);
     fetchWithAuth("/api/proxy/api/models")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((data: ModelsApiResponse) => {
+      .then(async (data: ModelsApiResponse) => {
+        const allowed = await allowedIds;
         if (cancelled) return;
         const byId = new Map(data.models.map((m) => [m.id, m.description ?? m.id]));
         const list = Object.entries(data.tier_defaults ?? {}).map(([tier, id]) => ({
@@ -1074,7 +1084,8 @@ function ModelTierPicker({
           (a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier),
         );
         setTiers(list.length > 0 ? list : FALLBACK_TIERS);
-        setModels(data.models ?? []);
+        const all = data.models ?? [];
+        setModels(allowed ? all.filter((m) => allowed.has(m.id)) : all);
       })
       .catch(() => {
         if (!cancelled) setTiers(FALLBACK_TIERS);

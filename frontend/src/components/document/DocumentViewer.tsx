@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BlocksRenderer } from "./BlocksRenderer";
 import { StyledDocxView } from "./StyledDocxView";
 import type { DocumentDetail } from "@/hooks/useDocument";
+import { useT } from "@/i18n";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { documentPreviewUrl } from "@/lib/documentPreview";
 
@@ -125,6 +126,7 @@ function PdfPreview({ doc }: { doc: DocumentDetail }) {
 const STYLED_VIEW_FORMATS = new Set(["docx", "DOCX"]);
 
 export function DocumentViewer({ doc }: DocumentViewerProps) {
+  const t = useT("DocumentViewer");
   const canShowStyled = STYLED_VIEW_FORMATS.has(doc.sourceFormat);
   // Styled by default where it exists: the block view carries no styling, so
   // applying a template used to change the file and nothing on screen. The Text
@@ -163,7 +165,7 @@ export function DocumentViewer({ doc }: DocumentViewerProps) {
               onClick={() => setStyled(value)}
               title={hint}
               aria-pressed={styled === value}
-              className={`rounded px-2 py-0.5 text-[11px] ${
+              className={`rounded px-2 py-0.5 text-xs ${
                 styled === value
                   ? "bg-background font-medium text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
@@ -173,6 +175,12 @@ export function DocumentViewer({ doc }: DocumentViewerProps) {
             </button>
           ))}
         </div>
+      )}
+
+      {doc.sourceFormat.toLowerCase() === "doc" && (
+        <p role="note" className="shrink-0 border-b bg-muted/20 px-4 py-2 text-xs text-muted-foreground">
+          {t("legacyDocNote")}
+        </p>
       )}
 
       {showStyled ? (

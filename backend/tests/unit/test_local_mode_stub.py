@@ -83,3 +83,21 @@ def test_build_workshop_user_deterministic():
 def test_workshop_user_has_workshop_attendee_tag():
     user = build_workshop_user()
     assert "workshop-attendee" in user.group_tags
+
+
+def test_local_mode_user_email_override_sets_email_and_domain(monkeypatch):
+    """A fork's domain-gated skills are invisible to workshop@local; the
+    override lets local dev see them without seeding a shared env."""
+    monkeypatch.setenv("LOCAL_MODE_USER_EMAIL", " Dev@Example.COM ")
+    user = build_workshop_user()
+    assert user.email == "dev@example.com"
+    assert user.domain == "example.com"
+    assert user.uid == WORKSHOP_USER_UID  # identity key never changes
+
+
+@pytest.mark.parametrize("bad", ["", "not-an-email", "@example.com", "dev@", "a@b@c"])
+def test_local_mode_user_email_invalid_falls_back(monkeypatch, bad):
+    monkeypatch.setenv("LOCAL_MODE_USER_EMAIL", bad)
+    user = build_workshop_user()
+    assert user.email == "workshop@local"
+    assert user.domain == "local"

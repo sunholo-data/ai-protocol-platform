@@ -12,7 +12,7 @@ surfaces:
   - frontend/src/components/doc-browser/DocListFolder.tsx
   - backend/adk/project_tools.py
   - backend/adk/project_floor.py
-reviewed: 2026-10-27
+reviewed: 2026-12-08
 ---
 
 A project gathers the documents for one piece of work, its own instructions, and the chats about them. A document can be in several projects and stays in its folder: a project only points at it. Projects are private to you.
@@ -55,6 +55,14 @@ Other ways to add a document:
 
 A document in a project shows a small project label beside its name in the sidebar.
 
+### Add a Markdown wiki
+
+A project can hold a whole wiki of Markdown files, from a folder upload or a synced repository. The assistant keeps each file's folder path and follows the links between pages, the way a person would read the wiki.
+
+- **Start with a map:** an `index.md` at the top of a folder, linking to its pages, tells the assistant where to begin. It reads the map first, then follows the links.
+- **Ask for a page by its path:** for example "Open `onboarding/first-week.md`". The end of a path is enough when only one file matches; if several do, the assistant lists them and asks which one.
+- **Headers are kept:** a YAML header at the top of a file (type, description, tags) stays with the page, so the assistant can use it.
+
 ## Chat in a project
 
 Click a project's name in the sidebar. The chat screen opens in that project:
@@ -75,6 +83,19 @@ In a project chat the assistant reads *only the project's documents*, plus any d
 - If it needs a document that isn't in the project, it asks you first, and only adds it if you say yes.
 
 Where search is switched on, the project's documents are prepared for search automatically. The settings page shows **Preparing 3 of 5 for search…** while that happens and **Ready for search** when it's done. You don't need to do anything, and chats can already open the documents by name in the meantime. A document with no readable text can't be searched. Scans count as readable: their text is read from the page pictures, so they are searched like any other document.
+
+## How project search works
+
+Answers in a project often come back very quickly, even when the project holds many documents. That doesn't mean the assistant is guessing without checking your files — it is the result of how documents are prepared and retrieved:
+
+- *Parsed and indexed once on upload:* when you upload a document, {{appName}} extracts its text and structure once and indexes it into a private search index scoped to your project. When you ask a question later, the assistant doesn't have to re-open and re-parse raw PDF or Word files from scratch.
+- *Targeted retrieval on every question:* for each question, the assistant searches the project's index (by meaning or exact keywords) to pull the most relevant passages with document and section references, and can open specific documents or sections in full when needed.
+- *Conversation context:* within an ongoing chat, passages retrieved in earlier turns stay in the conversation, so follow-up questions on the same material are near-instant.
+
+To verify what the assistant actually consulted for an answer, open the **Activity** tab in the Workbench to see the exact document searches and reads it ran, or check **Sources** for the cited passages.
+
+> [!TIP]
+> Default project search retrieves the most relevant passages first rather than reading every document cover-to-cover on every turn. If you need an *exhaustive check across every document* in a multi-document project (for example, checking every file for a clause or building a table across all files), ask explicitly for a document-by-document check with citations.
 
 ## Move a chat into or out of a project
 

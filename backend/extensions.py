@@ -18,7 +18,10 @@ Conventions for a private extension package ``backend/private/<name>/``:
   ``/internal/...`` routes.
 * ``tools.py`` exposing ``TOOL_REGISTRY`` (name → factory, same shape as
   ``adk.tools.TOOL_REGISTRY``) and optionally ``TOOL_CATALOG`` (same shape as
-  ``adk.tools.TOOL_CATALOG``) — merged by :func:`private_tools`.
+  ``adk.tools.TOOL_CATALOG``) — merged by :func:`private_tools`. A package that
+  belongs to one integration sets ``TOOL_PACK = "<name>"`` and declares it in
+  ``TOOL_PACKS`` (name → description); its tools are then offered only where
+  the deployment enables the pack (docs/design/template/template-tool-availability.md).
 * ``validators.py`` exposing ``validate_skill(skill, user)`` — called by
   :func:`validate_skill` before a skill is created or updated; it raises
   (typically ``HTTPException``) to refuse the save.
@@ -163,10 +166,10 @@ def document_event(event: str, payload: dict[str, Any]) -> None:
             log.exception("private document-event handler %s.events failed on %s", pkg, event)
 
 
-def private_tools() -> tuple[dict[str, Callable[[dict], Any]], list[dict[str, str]]]:
+def private_tools() -> tuple[dict[str, Callable[[dict], Any]], list[dict[str, Any]]]:
     """Merged ``(TOOL_REGISTRY, TOOL_CATALOG)`` contributions of every private package."""
     registry: dict[str, Callable[[dict], Any]] = {}
-    catalog: list[dict[str, str]] = []
+    catalog: list[dict[str, Any]] = []
     for pkg in private_packages():
         mod = _optional_module(pkg, "tools")
         if mod is None:
@@ -176,8 +179,26 @@ def private_tools() -> tuple[dict[str, Callable[[dict], Any]], list[dict[str, st
                 log.error("private tool %r from %s shadows another private tool; skipping", name, pkg)
                 continue
             registry[name] = factory
-        catalog.extend(getattr(mod, "TOOL_CATALOG", None) or [])
+        pack = getattr(mod, "TOOL_PACK", None)
+        for entry in getattr(mod, "TOOL_CATALOG", None) or []:
+            catalog.append({"pack": pack, **entry} if pack and "pack" not in entry else entry)
     return registry, catalog
+
+
+def private_tool_packs() -> dict[str, str]:
+    """Tool packs private packages declare (``tools.TOOL_PACKS``: name → description).
+
+    A package's ``TOOL_PACK`` (one name) tags every entry of its ``TOOL_CATALOG``
+    that has no ``pack`` of its own — see :func:`private_tools`. Declare that
+    pack in ``TOOL_PACKS`` too. See docs/design/template/template-tool-availability.md.
+    """
+    packs: dict[str, str] = {}
+    for pkg in private_packages():
+        mod = _optional_module(pkg, "tools")
+        if mod is None:
+            continue
+        packs.update(getattr(mod, "TOOL_PACKS", None) or {})
+    return packs
 
 
 def private_toolsets() -> list[Any]:

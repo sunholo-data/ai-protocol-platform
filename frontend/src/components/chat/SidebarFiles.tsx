@@ -6,6 +6,7 @@ import { DocListView } from "@/components/doc-browser/DocListView";
 import { UploadDropZone } from "@/components/doc-browser/UploadDropZone";
 import { useRecentDocuments, type RecentDocument } from "@/hooks/useRecentDocuments";
 import type { ParsedDocument } from "@/hooks/useDocBrowser";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const RECENT = 3;
 /** While searching, match against this many recent files (the API's cap). */
@@ -18,6 +19,10 @@ interface SidebarFilesProps {
   query: string;
   onOpenRecent: (doc: RecentDocument) => void;
   onDocClick: (doc: ParsedDocument) => void;
+  /** Send a message to the chat (the Drive folder's "Add from Google Drive"). */
+  onAsk?: (text: string) => void;
+  /** A reply is running. */
+  askBusy?: boolean;
 }
 
 /**
@@ -26,7 +31,7 @@ interface SidebarFilesProps {
  * sidebar is searching, matching files show here, from your recent files and
  * any folder you have open.
  */
-export function SidebarFiles({ uid, skillId, query, onOpenRecent, onDocClick }: SidebarFilesProps) {
+export function SidebarFiles({ uid, skillId, query, onOpenRecent, onDocClick, onAsk, askBusy }: SidebarFilesProps) {
   const q = query.trim().toLowerCase();
   const recent = useRecentDocuments(q ? SEARCH_POOL : RECENT);
   const [browsing, setBrowsing] = useState(false);
@@ -51,7 +56,7 @@ export function SidebarFiles({ uid, skillId, query, onOpenRecent, onDocClick }: 
       {recent.status === "loading" && recent.documents.length === 0 ? (
         <div role="status" aria-label="Loading your recent files" className="space-y-1 px-1">
           {Array.from({ length: RECENT }, (_, i) => (
-            <div key={i} className="h-7 animate-pulse rounded bg-muted" />
+            <Skeleton key={i} className="h-7 rounded" />
           ))}
         </div>
       ) : null}
@@ -87,7 +92,7 @@ export function SidebarFiles({ uid, skillId, query, onOpenRecent, onDocClick }: 
       {browsing ? (
         <div className="mt-1 border-t border-border pt-1">
           <div className="max-h-[40vh] overflow-y-auto">
-            <DocListView uid={uid} skillId={skillId} onDocClick={onDocClick} searchQuery={query} />
+            <DocListView uid={uid} skillId={skillId} onDocClick={onDocClick} searchQuery={query} onAsk={onAsk} askBusy={askBusy} />
           </div>
           <UploadDropZone skillId={skillId} className="px-1 py-2" />
         </div>

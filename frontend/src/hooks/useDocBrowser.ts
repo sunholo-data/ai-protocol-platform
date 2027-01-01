@@ -4,6 +4,8 @@ import { firestoreTimestampToIso, getFirestoreDb } from "@/lib/firebase";
 import { isAnonymousGroupAuthMode } from "@/lib/anonymousGroupAuth";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { subscribeDocumentsChanged } from "@/lib/documentEvents";
+import { readDriveFields, type DriveCopyFields } from "@/lib/driveCopy";
+import { readDriveSave, type DriveSaveLink } from "@/lib/driveSave";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -26,11 +28,18 @@ export interface Folder {
   knowledgeBaseId?: string | null;
 }
 
-export interface ParsedDocument {
+/** A document's origin: "generated" when the assistant produced it, "drive"
+ * for a copy of a Google Drive file (with the Drive fields), else "uploaded". */
+export type DocumentSource = "uploaded" | "generated" | "drive";
+
+function documentSource(raw: unknown): DocumentSource {
+  return raw === "generated" || raw === "drive" ? raw : "uploaded";
+}
+
+export interface ParsedDocument extends DriveCopyFields {
   id: string;
   originalFilename: string;
-  /** "generated" when the assistant produced it; "uploaded" otherwise. */
-  source?: "uploaded" | "generated";
+  source?: DocumentSource;
   sourceFormat: string;
   parseStatus: ParseStatus;
   parseError: string | null;
@@ -43,6 +52,8 @@ export interface ParsedDocument {
   updatedAt?: string;
   /** The projects this document is tagged into (projects design §5). */
   projectIds?: string[];
+  /** Where it was saved in Google Drive, if it was. */
+  driveSave?: DriveSaveLink | null;
 }
 
 interface DocBrowserState {
@@ -106,12 +117,14 @@ function mapApiDocument(raw: Record<string, unknown>, uid: string, folderId: str
     parseStatus: ((raw.parseStatus as string | undefined) ?? "pending") as ParseStatus,
     parseError: typeof raw.parseError === "string" ? raw.parseError : null,
     folderId: typeof raw.folderId === "string" ? raw.folderId : folderId,
-    source: raw.source === "generated" ? "generated" : "uploaded",
+    source: documentSource(raw.source),
     userId: typeof raw.userId === "string" ? raw.userId : uid,
     blockCount: typeof raw.blockCount === "number" ? raw.blockCount : null,
     hasA2ui: !!raw.a2uiComponents,
     createdAt: firestoreTimestampToIso(raw.createdAt) ?? undefined,
     updatedAt: firestoreTimestampToIso(raw.updatedAt) ?? undefined,
+    ...readDriveFields(raw),
+    ...(readDriveSave(raw.driveSave) ? { driveSave: readDriveSave(raw.driveSave) } : {}),
   };
 }
 
@@ -217,12 +230,14 @@ export function useDocBrowser(uid: string): DocBrowserState {
           parseStatus: (data.parseStatus ?? "pending") as ParseStatus,
           parseError: data.parseError ?? null,
           folderId: data.folderId ?? activeFolderId,
-          source: data.source === "generated" ? "generated" : "uploaded",
+          source: documentSource(data.source),
           userId: data.userId ?? uid,
           blockCount: data.blockCount ?? null,
           hasA2ui: !!data.a2uiComponents,
           createdAt: firestoreTimestampToIso(data.createdAt) ?? undefined,
           updatedAt: firestoreTimestampToIso(data.updatedAt) ?? undefined,
+          ...readDriveFields(data),
+          ...(readDriveSave(data.driveSave) ? { driveSave: readDriveSave(data.driveSave) } : {}),
         };
       });
       loaded.sort((a, b) => (a.createdAt ?? "") > (b.createdAt ?? "") ? -1 : 1);

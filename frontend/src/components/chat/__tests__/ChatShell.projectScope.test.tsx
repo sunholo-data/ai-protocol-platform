@@ -251,10 +251,10 @@ describe("ChatShell — the chat screen is the project", () => {
       {
         session_id: "sess-d",
         skill_id: "test-skill-id",
-        title: "EDP curtailment",
+        title: "Orion curtailment",
         last_message_at: new Date().toISOString(),
         membership: "derived",
-        linkedDocument: { id: "d1", filename: "EDP.pdf" },
+        linkedDocument: { id: "d1", filename: "Orion.pdf" },
       },
     ],
     next_cursor: null,
@@ -268,8 +268,8 @@ describe("ChatShell — the chat screen is the project", () => {
     await renderChat();
     const list = await screen.findByTestId("project-chats");
     expect(list).toHaveTextContent("In Iberia portfolio review");
-    expect(await within(list).findByText("used EDP.pdf")).toBeInTheDocument();
-    expect(within(list).getByRole("button", { name: /EDP curtailment/ })).toBeInTheDocument();
+    expect(await within(list).findByText("used Orion.pdf")).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: /Orion curtailment/ })).toBeInTheDocument();
     query = new URLSearchParams();
     fireEvent.click(within(list).getByRole("button", { name: "Show all chats" }));
     await waitFor(() => expect(screen.queryByTestId("project-chats")).toBeNull());
@@ -285,7 +285,7 @@ describe("ChatShell — the chat screen is the project", () => {
     query = new URLSearchParams({ project: "p1" });
     await renderChat();
     const list = await screen.findByTestId("project-chats");
-    fireEvent.click(await within(list).findByRole("button", { name: "Delete EDP curtailment" }));
+    fireEvent.click(await within(list).findByRole("button", { name: "Delete Orion curtailment" }));
     expect(await screen.findByTestId("session-project-notice")).toHaveTextContent(
       "Couldn't delete the conversation: Session store unavailable. Try again.",
     );
@@ -305,13 +305,13 @@ describe("ChatShell — the chat screen is the project", () => {
   it("the workbench shows the project's documents, not all recent ones", async () => {
     routes["GET /api/proxy/api/projects/p1"] = () => res(200, iberia);
     routes["GET /api/proxy/api/projects/p1/documents"] = () =>
-      res(200, { documents: [{ id: "d1", originalFilename: "EDP.pdf", sourceFormat: "pdf", createdAt: "2026-10-01T00:00:00Z" }], next_cursor: null });
+      res(200, { documents: [{ id: "d1", originalFilename: "Orion.pdf", sourceFormat: "pdf", createdAt: "2026-10-01T00:00:00Z" }], next_cursor: null });
     routes["GET /api/proxy/api/documents/recent?limit=6"] = () =>
       res(200, { documents: [{ id: "x9", originalFilename: "unrelated.docx", sourceFormat: "docx", parseStatus: "parsed", lastUsedAt: "2026-10-02T00:00:00Z", lastSessionId: null, lastSessionTitle: null }] });
     query = new URLSearchParams({ project: "p1" });
     await renderChat();
     expect(await screen.findByRole("heading", { name: "Iberia portfolio review: documents" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Open EDP.pdf" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "Open Orion.pdf" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Open unrelated.docx" })).toBeNull();
   });
 

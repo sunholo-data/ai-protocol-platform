@@ -2,7 +2,7 @@
 
 ## Why this exists
 
-Measured on a deployed fork (AIPLA, Cloud Run europe-north1 → Agent Engine
+Measured on a deployed fork (the education fork, Cloud Run europe-north1 → Agent Engine
 europe-west1, 2026-09-21) with the ``ttft`` tracker and Cloud Trace: a student's
 turn spent **~2.8 s before the model was asked anything**, flat regardless of
 session length, of which ~2.4 s was Agent Engine round trips on the SAME

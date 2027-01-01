@@ -4,6 +4,8 @@ import { firestoreTimestampToIso, getFirestoreDb } from "@/lib/firebase";
 import { isAnonymousGroupAuthMode } from "@/lib/anonymousGroupAuth";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { subscribeDocumentsChanged } from "@/lib/documentEvents";
+import { readDriveFields, type DriveCopyFields } from "@/lib/driveCopy";
+import { readDriveSave, type DriveSaveLink } from "@/lib/driveSave";
 import {
   doc as fsDoc,
   onSnapshot,
@@ -39,8 +41,10 @@ export interface DocumentTemplate {
   partsCarried: number;
 }
 
-export interface DocumentDetail {
+export interface DocumentDetail extends DriveCopyFields {
   id: string;
+  /** "drive" for a copy of a Google Drive file (with the Drive fields). */
+  source?: string;
   originalFilename: string;
   sourceFormat: string;
   parseStatus: ParseStatus;
@@ -52,6 +56,10 @@ export interface DocumentDetail {
   blocks: Block[];
   /** Which template this document is currently styled from, if any. */
   template: DocumentTemplate | null;
+  /** The version on screen (versions count up with each edit); absent on an older record. */
+  currentVersion?: number;
+  /** Where it was saved in Google Drive, if it was. */
+  driveSave?: DriveSaveLink | null;
 }
 
 interface UseDocumentReturn {
@@ -124,6 +132,10 @@ function mapDoc(id: string, data: DocumentData): DocumentDetail {
     summary,
     blocks: Array.isArray(data.blocks) ? (data.blocks as Block[]) : [],
     template: mapTemplate(data),
+    ...(typeof data.source === "string" ? { source: data.source } : {}),
+    ...readDriveFields(data),
+    ...(typeof data.currentVersion === "number" ? { currentVersion: data.currentVersion } : {}),
+    ...(readDriveSave(data.driveSave) ? { driveSave: readDriveSave(data.driveSave) } : {}),
   };
 }
 
@@ -154,6 +166,9 @@ export function useDocument(docId: string | null): UseDocumentReturn {
   // Which document the API fallback has on screen — a poll of the same doc
   // keeps it visible instead of flashing the loading state.
   const apiLoadedIdRef = useRef<string | null>(null);
+  // The same for the Firestore path: re-subscribing after an edit (retry) keeps
+  // the document on screen, so the header and its open panels aren't remounted.
+  const fsLoadedIdRef = useRef<string | null>(null);
 
   // A new document starts back on the preferred path.
   useEffect(() => {
@@ -175,7 +190,10 @@ export function useDocument(docId: string | null): UseDocumentReturn {
       return;
     }
 
-    setIsLoading(true);
+    if (fsLoadedIdRef.current !== docId) {
+      fsLoadedIdRef.current = null;
+      setIsLoading(true);
+    }
     setError(null);
 
     const ref = fsDoc(db, "parsed_documents", docId);
@@ -183,6 +201,7 @@ export function useDocument(docId: string | null): UseDocumentReturn {
       ref,
       (snap) => {
         if (!snap.exists()) {
+          fsLoadedIdRef.current = null;
           setDoc(null);
           setError("Document not found.");
           setIsLoading(false);
@@ -196,6 +215,7 @@ export function useDocument(docId: string | null): UseDocumentReturn {
           return;
         }
         setDoc(mapDoc(snap.id, data));
+        fsLoadedIdRef.current = snap.id;
         setError(null);
         setIsLoading(false);
       },

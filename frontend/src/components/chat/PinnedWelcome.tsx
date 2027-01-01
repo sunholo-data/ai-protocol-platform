@@ -31,9 +31,9 @@ const KEY_PREFIX = "aitana.welcome.collapsed:";
  * AssistantIntroBubble.
  *
  * Collapse state is per-skill (so one skill's preference doesn't leak
- * into another) and persists in sessionStorage. Ported from CPH UNI's
- * AIPLA fork 2026-06-11; key prefix renamed to `aitana.welcome.collapsed:`
- * so existing AIPLA users don't clobber upstream state via shared origin.
+ * into another) and persists in sessionStorage. Ported from the education fork's
+ * education fork 2026-06-11; key prefix renamed to `aitana.welcome.collapsed:`
+ * so existing education-fork users don't clobber upstream state via shared origin.
  */
 export function PinnedWelcome({
   content,

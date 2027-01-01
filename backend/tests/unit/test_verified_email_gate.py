@@ -3,7 +3,7 @@
 Firebase self sign-up lets anyone register an email/password account for any
 address (e.g. a colleague's @example.com). The token then carries
 ``email_verified: false``. These tests pin that such a caller is 403'd before
-the domain allowlist or any email-keyed tool (Severa) sees the address.
+the domain allowlist or any email-keyed tool (timesheets) sees the address.
 """
 
 from __future__ import annotations

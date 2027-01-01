@@ -53,6 +53,7 @@ log = logging.getLogger(__name__)
 _COLLECTION = "parsed_documents"
 
 _ALLOWED_EXTENSIONS = {
+    ".doc",
     ".docx",
     ".pptx",
     ".xlsx",
@@ -106,6 +107,7 @@ SOURCE_TEXT_EXTENSIONS = {
 # downstream parsers (e.g. AILANG Parse) fall back to content sniffing and
 # misroute Office files (docx → generic zip-office). Override at upload time.
 _EXTENSION_CONTENT_TYPES = {
+    ".doc": "application/msword",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -457,6 +459,7 @@ def _store_document(
     project_ids = [p for p in (prior.get("projectIds") or []) if p]
     if project_ids:
         doc["projectIds"] = project_ids
+    _carry_drive_link(doc, prior, now.isoformat())
     try:
         chunks = block_store.prepare_record(doc_id, doc)
     except block_store.BlockTooLargeError as exc:
@@ -476,6 +479,32 @@ def _readable_blocks(doc_id: str, record: dict[str, Any]) -> list | None:
     except Exception as exc:
         log.warning("Could not read the current blocks of %s: %s", doc_id, exc)
         return None
+
+
+# A Drive copy's link to its file (google-drive-import.md). Lost on a plain
+# replace, which is how an edit used to unlink a copy without a word.
+_DRIVE_LINK_FIELDS = ("driveFileId", "sourceRef", "driveUpdatedAt", "driveSeenAt", "sourceState", "keptReason")
+
+
+def _carry_drive_link(doc: dict, prior: dict, now_iso: str) -> None:
+    """Keep what a new version must not lose: where the document was saved in
+    Drive (``driveSave``), and for a copy of a Drive file its link to that file.
+
+    An edit here (a revised passage, a restored version, a regeneration) of a copy
+    that follows Drive keeps ``source: "drive"`` and marks it ``edited``: it stops
+    following Drive, so a later check can't put Drive's version over the edit.
+    The import itself (``source == "drive"``) writes its own link afterwards.
+    """
+    if prior.get("driveSave"):
+        doc["driveSave"] = prior["driveSave"]
+    if prior.get("source") != "drive" or doc.get("source") == "drive":
+        return
+    for key in _DRIVE_LINK_FIELDS:
+        if key in prior:
+            doc[key] = prior[key]
+    doc["source"] = "drive"
+    doc["sourceState"] = "edited"
+    doc["driveEditedAt"] = now_iso
 
 
 def _prior_record(doc_id: str, user_id: str) -> dict[str, Any]:
@@ -543,7 +572,7 @@ async def ingest_document(
     content_type: str | None = None,
     folder_id: str | None = None,
     skill_id: str = "",
-    source: Literal["uploaded", "generated", "git"] = "uploaded",
+    source: Literal["uploaded", "generated", "git", "drive"] = "uploaded",
     generated_from: dict[str, Any] | None = None,
     source_markdown: str = "",
     folder_path: str = "",
@@ -588,7 +617,7 @@ async def ingest_document(
         log.warning("upload refused for %s: type %r is not supported", filename, ext)
         raise HTTPException(
             status_code=400,
-            detail=f"File type {ext!r} is not supported. Allowed: {sorted(_ALLOWED_EXTENSIONS)}",
+            detail=f"File type '{ext}' is not supported. Allowed: {', '.join(sorted(_ALLOWED_EXTENSIONS))}",
         )
 
     # Resolve destination folder (auto-create if not provided)

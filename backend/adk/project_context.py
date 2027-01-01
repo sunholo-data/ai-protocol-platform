@@ -209,6 +209,12 @@ def _project_block_for(uid: str, project: dict[str, Any]) -> str:
         writable = [(folder_of(s), str(s.get("repo")), str(s.get("ref"))) for s in writable_sources(uid, key[1])]
     except Exception as exc:
         log.error("project_context: could not list writable sources of %s: %s", key[1], exc)
+    filenames = [
+        f"{name} [UNREADABLE — failed to parse; cannot be searched or read; tell the user to retry or re-upload an intact copy]"
+        if d.get("parseStatus") == "failed"
+        else name
+        for name, d in zip(filenames, docs, strict=False)
+    ]
     text = project_block(project, filenames, total, writable, maps)
     with _lock:
         _project_cache[key] = (now, text)

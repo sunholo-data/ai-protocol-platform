@@ -186,7 +186,7 @@ class A2uiToolConfig(BaseModel):
         description=(
             "Surface id where this skill's A2UI specs render by default. "
             'Built-in: "chat" | "workspace" | "sidebar" | "modal". '
-            'Forks may declare custom ids (e.g. "aipla:teacher-grid"). '
+            'Forks may declare custom ids (e.g. "classroom:teacher-grid"). '
             "None = inline in the chat bubble (pre-M1 behaviour)."
         ),
     )

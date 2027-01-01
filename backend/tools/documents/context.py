@@ -254,6 +254,12 @@ def assert_document_readable(raw: dict[str, Any], caller_uid: str | None, doc_id
         raise DocumentAccessError(f"Document '{doc_id}' does not belong to the current user.")
 
 
+_LEGACY_DOC_NOTE = (
+    "Read from an older Word format (.doc). Table structure or tracked changes may be incomplete; "
+    "say so when an answer depends on them."
+)
+
+
 def build_document_context(
     doc_id: str,
     mode: str = "markdown",
@@ -314,6 +320,10 @@ def build_document_context(
 
     blocks = apply_edits(raw_blocks, edited_blocks_raw)
 
+    # Every mode carries this: the assistant picks "blocks" for tracked changes.
+    format_note = _LEGACY_DOC_NOTE if str(raw.get("sourceFormat") or "").lower() == "doc" else ""
+    about_lines = _location_lines(doc_id, raw) + ([f"**Note:** {format_note}"] if format_note else [])
+
     structure = None
     selected: list[Any] = []
     if mode == "outline" or section:
@@ -337,15 +347,16 @@ def build_document_context(
         selected = selection.nodes
 
     if mode == "outline" and structure is not None:
-        return _outline_context(original_filename, metadata, structure, selected, _location_lines(doc_id, raw)), None
+        return _outline_context(original_filename, metadata, structure, selected, about_lines), None
 
     if selected and structure is not None:
         blocks = section_blocks(structure, selected)
 
     if mode == "blocks":
-        return json.dumps(
-            {"docId": doc_id, "filename": original_filename, "blocks": blocks}, ensure_ascii=False
-        ), blocks
+        payload = {"docId": doc_id, "filename": original_filename}
+        if format_note:
+            payload["note"] = format_note
+        return json.dumps({**payload, "blocks": blocks}, ensure_ascii=False), blocks
 
     # markdown mode
     preamble_lines = [f"**Document:** {original_filename}"]
@@ -355,7 +366,7 @@ def build_document_context(
         preamble_lines.append(f"**Author:** {metadata['author']}")
     if metadata.get("pageCount"):
         preamble_lines.append(f"**Pages:** {metadata['pageCount']}")
-    preamble_lines += _location_lines(doc_id, raw)
+    preamble_lines += about_lines
     preamble = "\n".join(preamble_lines)
 
     body = _sections_markdown(structure, selected) if selected and structure is not None else blocks_to_markdown(blocks)
@@ -448,6 +459,27 @@ def _location_lines(doc_id: str, raw: dict[str, Any]) -> list[str]:
     frontmatter = stored_frontmatter(doc_id, raw).strip()
     if frontmatter:
         lines.append(f"**Properties** (the file's YAML header):\n```yaml\n{frontmatter}\n```")
+    lines.extend(_drive_lines(raw))
+    return lines
+
+
+def _drive_lines(raw: dict[str, Any]) -> list[str]:
+    """The document's Drive links (google-drive-import.md): the file it's a copy of,
+    and the file it was saved as, which the assistant may move or rename."""
+    lines: list[str] = []
+    if raw.get("source") == "drive" and raw.get("driveFileId"):
+        state = {
+            "kept": "a kept copy: no longer in Drive for the person, not updating",
+            "edited": "edited here, so it no longer updates from Drive",
+        }.get(str(raw.get("sourceState") or ""), "a copy that follows Drive")
+        lines.append(f"**From Google Drive:** file_id {raw['driveFileId']}; {state}.")
+    saved = raw.get("driveSave") or {}
+    if saved.get("fileId"):
+        kind = "a Google file" if saved.get("as") == "google" else "a file"
+        lines.append(
+            f"**Saved to Google Drive** as {kind} “{saved.get('title') or ''}”: file_id {saved['fileId']}. "
+            "It's the platform's own file, so update_file can move or rename it."
+        )
     return lines
 
 

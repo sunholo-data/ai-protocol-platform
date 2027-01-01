@@ -1,0 +1,29 @@
+{
+  "ApprovalReview": {
+    "eyebrow": "Approval",
+    "highRisk": "This is a high-risk action: approving it needs a recent sign-in.",
+    "approve": "Approve",
+    "decline": "Decline",
+    "signInAndApprove": "Sign in again and approve",
+    "working": "Working…",
+    "loading": "Loading…",
+    "loadFailed": "Couldn't load this approval. Try again.",
+    "missing": "There is no approval here for you. It may belong to someone else, or the link is wrong.",
+    "already": "This approval is already {state}. Nothing more to do.",
+    "changed": "This approval changed after you opened it. Check the new details before deciding.",
+    "decideFailed": "Couldn't record your decision. Please try again.",
+    "approved": "Approved.",
+    "declined": "Declined.",
+    "returning": "Taking you back to the chat…",
+    "backToChat": "Back to the chat"
+  },
+  "ApprovalTray": {
+    "waiting": "{count, plural, one {Waiting for your approval} other {# approvals waiting}}",
+    "review": "Review",
+    "dialogTitle": "Approval",
+    "dialogDescription": "Review exactly what will happen, then approve or decline.",
+    "close": "Close",
+    "approvedMessage": "I approved it: {title}",
+    "declinedMessage": "I declined it: {title}"
+  }
+}

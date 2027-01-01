@@ -233,3 +233,23 @@ async def test_derived_tags_lookup_failure_does_not_block_auth() -> None:
         mock_verify.return_value = _decoded(email="alice@energy.example", groupTags=["x"])
         user = await get_current_user(_make_request({"Authorization": "Bearer good.jwt"}))
     assert user.group_tags == frozenset({"x"})
+
+
+# ─── email_verified ────────────────────────────────
+# Firebase lets anyone self-register an email/password account for ANY address;
+# until the mailbox owner clicks the link, `email_verified` is False. Code that
+# treats `user.email` as proof of identity (Drive account-linking) must see this.
+
+
+def test_email_verified_carried_from_the_token() -> None:
+    user = _user_from_decoded_token({"uid": "u", "email": "m@a.com", "email_verified": True})
+
+    assert user.email_verified is True
+
+
+def test_email_verified_defaults_to_false_when_the_claim_is_absent() -> None:
+    assert _user_from_decoded_token({"uid": "u", "email": "m@a.com"}).email_verified is False
+
+
+def test_email_verified_defaults_to_false_on_a_bare_user() -> None:
+    assert User(uid="u", email="m@a.com").email_verified is False

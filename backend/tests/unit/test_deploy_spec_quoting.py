@@ -122,3 +122,12 @@ def test_visual_gates_are_default_off_and_reach_both_backend_specs():
     assert "resolve-spec-config" in frontend["waitFor"]
     assert ". /workspace/spec_env" in frontend["args"][-1]
     assert 'NEXT_PUBLIC_VISUAL_EVIDENCE_ENABLED="$${_VISUAL_EVIDENCE_ENABLED}"' in frontend["args"][-1]
+
+
+def test_a2a_invocation_requires_auth_on_every_tier():
+    """Dev and test are public URLs too: `false` lets anyone run the agent."""
+    assignments = [
+        line.strip() for _, line in _code_lines() if re.search(r"(?<!=)\bA2A_INVOCATION_REQUIRE_AUTH=", line)
+    ]
+    assert "A2A_INVOCATION_REQUIRE_AUTH=true" in assignments
+    assert not [line for line in assignments if "A2A_INVOCATION_REQUIRE_AUTH=false" in line]

@@ -62,7 +62,7 @@ export default function RootLayout({
         </head>
       ) : null}
       {/*
-        The BODY owns the viewport; children get flex-1 (v6.19.0, AIPLA #23).
+        The BODY owns the viewport; children get flex-1 (v6.19.0, fork feedback #23).
 
         Previously body was `min-h-screen` and any banner rendered as a sibling
         ABOVE the app shell — while the shell itself claimed `h-screen` (a full

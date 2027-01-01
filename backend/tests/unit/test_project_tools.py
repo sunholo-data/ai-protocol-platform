@@ -50,31 +50,31 @@ def _run(coro):
 
 
 def test_resolve_documents_tiers(store):
-    _doc(store, "a", "EDP PPA 2025.pdf")
-    _doc(store, "b", "EDP side letter.docx")
+    _doc(store, "a", "Orion PPA 2025.pdf")
+    _doc(store, "b", "Orion side letter.docx")
     _doc(store, "c", "LEAP contract.pdf")
     _doc(store, "x", "LEAP secret.pdf", owner="bob")
-    out = project_tools.resolve_documents("alice", "LEAP contract, edp ppa 2025, EDP, nope")
-    assert out["resolved"] == [("c", "LEAP contract.pdf"), ("a", "EDP PPA 2025.pdf")]
-    assert out["ambiguous"] == [{"name": "EDP", "candidates": ["EDP PPA 2025.pdf", "EDP side letter.docx"]}]
+    out = project_tools.resolve_documents("alice", "LEAP contract, orion ppa 2025, Orion, nope")
+    assert out["resolved"] == [("c", "LEAP contract.pdf"), ("a", "Orion PPA 2025.pdf")]
+    assert out["ambiguous"] == [{"name": "Orion", "candidates": ["Orion PPA 2025.pdf", "Orion side letter.docx"]}]
     assert out["not_found"] == ["nope"]
     # Someone else's document is never a candidate.
     assert project_tools.resolve_documents("alice", "secret")["not_found"] == ["secret"]
 
 
 def test_create_with_an_ambiguous_document_creates_nothing(store):
-    _doc(store, "a", "EDP PPA.pdf")
-    _doc(store, "b", "EDP side letter.docx")
-    result = _run(project_tools.create_project(name="Iberia", documents="EDP", tool_context=_ctx()))
+    _doc(store, "a", "Orion PPA.pdf")
+    _doc(store, "b", "Orion side letter.docx")
+    result = _run(project_tools.create_project(name="Iberia", documents="Orion", tool_context=_ctx()))
     assert result["status"] == "needs_choice"
     assert projects_db.list_projects("alice") == []
 
 
 def test_create_with_documents(store):
-    _doc(store, "a", "EDP PPA.pdf")
-    result = _run(project_tools.create_project(name="Iberia", documents="EDP PPA, missing.pdf", tool_context=_ctx()))
+    _doc(store, "a", "Orion PPA.pdf")
+    result = _run(project_tools.create_project(name="Iberia", documents="Orion PPA, missing.pdf", tool_context=_ctx()))
     assert result["status"] == "created"
-    assert result["added"] == ["EDP PPA.pdf"] and result["notFound"] == ["missing.pdf"]
+    assert result["added"] == ["Orion PPA.pdf"] and result["notFound"] == ["missing.pdf"]
     assert result["project"]["name"] == "Iberia"
     assert result["url"] == f"/projects/{result['project']['ref']}"
     assert get_document("parsed_documents", "a")["projectIds"] == [result["project"]["ref"]]
@@ -86,13 +86,13 @@ def test_create_needs_a_name_unless_from_this_chat(store):
 
 
 def test_create_from_this_chat(store):
-    _doc(store, "a", "EDP PPA.pdf")
+    _doc(store, "a", "Orion PPA.pdf")
     store.collection("chat_sessions").document("s1").set(
-        {"ownerUid": "alice", "documentIds": ["a"], "title": "EDP pricing"}
+        {"ownerUid": "alice", "documentIds": ["a"], "title": "Orion pricing"}
     )
     result = _run(project_tools.create_project(from_this_chat=True, tool_context=_ctx()))
     assert result["status"] == "created" and result["chatAdded"] is True
-    assert result["project"]["name"] == "EDP pricing"
+    assert result["project"]["name"] == "Orion pricing"
     pid = result["project"]["ref"]
     assert get_document("chat_sessions", "s1")["projectId"] == pid
     assert get_document("parsed_documents", "a")["projectIds"] == [pid]
@@ -112,14 +112,14 @@ def test_duplicate_name_is_an_error_card(store):
 
 
 def test_add_and_remove(store):
-    _doc(store, "a", "EDP PPA.pdf")
+    _doc(store, "a", "Orion PPA.pdf")
     projects_db.create_project("alice", "Settlement dispute")
-    added = _run(project_tools.add_to_project(project="settlement", documents="EDP PPA", tool_context=_ctx()))
-    assert added["status"] == "updated" and added["added"] == ["EDP PPA.pdf"]
-    again = _run(project_tools.add_to_project(project="settlement", documents="EDP PPA", tool_context=_ctx()))
-    assert again["already"] == ["EDP PPA.pdf"]
-    removed = _run(project_tools.remove_from_project(project="settlement", documents="EDP", tool_context=_ctx()))
-    assert removed["removed"] == ["EDP PPA.pdf"]
+    added = _run(project_tools.add_to_project(project="settlement", documents="Orion PPA", tool_context=_ctx()))
+    assert added["status"] == "updated" and added["added"] == ["Orion PPA.pdf"]
+    again = _run(project_tools.add_to_project(project="settlement", documents="Orion PPA", tool_context=_ctx()))
+    assert again["already"] == ["Orion PPA.pdf"]
+    removed = _run(project_tools.remove_from_project(project="settlement", documents="Orion", tool_context=_ctx()))
+    assert removed["removed"] == ["Orion PPA.pdf"]
     assert get_document("parsed_documents", "a") is not None
 
 
@@ -150,11 +150,11 @@ def test_list_projects_is_friendly(store):
 def test_list_documents_by_project(store):
     from adk.tools import list_documents
 
-    _doc(store, "a", "EDP PPA.pdf")
+    _doc(store, "a", "Orion PPA.pdf")
     p = projects_db.create_project("alice", "Iberia")
     projects_db.tag_documents("alice", p["id"], ["a"])
     text = _run(list_documents(project="iberia", tool_context=_ctx()))
-    assert "EDP PPA.pdf" in text and "[ref: a]" in text
+    assert "Orion PPA.pdf" in text and "[ref: a]" in text
     unknown = _run(list_documents(project="zzz", tool_context=_ctx()))
     assert "Iberia" in unknown
 
@@ -165,15 +165,15 @@ def test_list_documents_by_project(store):
 def test_write_tools_are_offload_exempt_and_render_in_chat(store):
     for name in project_tools.WRITE_TOOL_NAMES:
         assert is_render_payload_tool(name)
-    _doc(store, "a", "EDP PPA.pdf")
-    result = _run(project_tools.create_project(name="Iberia", documents="EDP PPA", tool_context=_ctx()))
+    _doc(store, "a", "Orion PPA.pdf")
+    result = _run(project_tools.create_project(name="Iberia", documents="Orion PPA", tool_context=_ctx()))
     rendered = render_for_emit("create_project", result)
     assert rendered is not None
     assert rendered.surface_id.startswith("project_card:")
     assert rendered.artifact["placement"] == "chat"
     assert rendered.artifact["title"] == "Project created: Iberia"
     texts = [c.get("text") for m in rendered.messages for c in m.get("updateComponents", {}).get("components", [])]
-    assert "Added: EDP PPA.pdf" in texts and "Open project" in texts
+    assert "Added: Orion PPA.pdf" in texts and "Open project" in texts
 
 
 def test_an_error_renders_a_card_without_an_open_button():

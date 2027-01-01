@@ -21,6 +21,7 @@ import asyncio
 import json
 import logging
 from collections.abc import Callable
+from typing import Any
 
 from google.adk.tools import FunctionTool, ToolContext
 
@@ -433,6 +434,13 @@ def _entsoe_day_ahead_prices_factory(_config: dict) -> FunctionTool:
     return FunctionTool(entsoe_day_ahead_prices)
 
 
+def _billing_report_factory(_config: dict) -> FunctionTool:
+    """Lazy import — billing_report pulls in google-cloud-bigquery on first call."""
+    from tools.billing_report import billing_report
+
+    return FunctionTool(billing_report)
+
+
 async def list_bucket_documents(bucket_uri: str, prefix: str = "") -> list[dict]:
     """List PPA contracts (or any documents) in a GCS bucket the agent can read.
 
@@ -470,6 +478,20 @@ def _generate_document_factory(_config: dict) -> FunctionTool:
     return FunctionTool(generate_document)
 
 
+def _import_drive_file_factory(_config: dict) -> FunctionTool:
+    """google-drive-import.md: a Drive file in as a parsed document. Lazy-imported."""
+    from tools.documents.drive_import import import_drive_file
+
+    return FunctionTool(import_drive_file)
+
+
+def _save_document_to_drive_factory(_config: dict) -> FunctionTool:
+    """google-drive-import.md, "Save to Drive". Lazy-imported."""
+    from tools.documents.drive_save import save_document_to_drive
+
+    return FunctionTool(save_document_to_drive)
+
+
 def _ailang_inbox_factory(name: str) -> Callable[[dict], FunctionTool]:
     """Read / mark AILANG inbox messages (tools/ailang_inbox.py); readable
     inboxes come from admin_config/ailang_messages.readableInboxes."""
@@ -496,6 +518,8 @@ TOOL_REGISTRY: dict[str, Callable[[dict], FunctionTool]] = {
     "generate_image": lambda _config: _generate_image_tool(),
     # v6.32.0 DOC-CREATE M2: markdown in, a real document in the workspace.
     "generate_document": _generate_document_factory,
+    "import_drive_file": _import_drive_file_factory,
+    "save_document_to_drive": _save_document_to_drive_factory,
     "url_processing": lambda _config: FunctionTool(url_processing),
     # v6.39.0 BROWSER-P1: a real browser that executes the page's JavaScript.
     # Sits alongside url_processing rather than replacing it — url_processing is
@@ -524,6 +548,9 @@ TOOL_REGISTRY: dict[str, Callable[[dict], FunctionTool]] = {
     # ENTSO-E day-ahead price history. sa-platform gets bigquery.dataViewer
     # on your-entsoe-project via Sunholo-org IAM grant (drift; track tf follow-up).
     "entsoe_day_ahead_prices": _entsoe_day_ahead_prices_factory,
+    # Google Cloud spend from the deployment's billing export + budgets.
+    # Platform-admin only — gated in adk.callbacks.make_permission_enforcer.
+    "billing_report": _billing_report_factory,
     # v6.4.0 TENANT-DEMO post-M3: bucket-discovery entry point so the agent
     # can find PPAs in the tenant bucket and feed gs:// URLs to
     # extract_ppa_clauses / compare_ppa_contracts without an upload step.
@@ -540,7 +567,7 @@ TOOL_REGISTRY: dict[str, Callable[[dict], FunctionTool]] = {
 # Private-tier tools (backend/private/*/tools.py) — absent from the public
 # template, so this adds nothing there. See backend/extensions.py.
 def _merge_private_tools() -> None:
-    from extensions import private_tools
+    from extensions import private_tool_packs, private_tools
 
     registry, catalog = private_tools()
     for name, factory in registry.items():
@@ -548,9 +575,24 @@ def _merge_private_tools() -> None:
             raise ValueError(f"private tool {name!r} shadows a public tool")
         TOOL_REGISTRY[name] = factory
     _PRIVATE_CATALOG.extend(catalog)
+    for pack, description in private_tool_packs().items():
+        if pack in TOOL_PACK_DESCRIPTIONS:
+            raise ValueError(f"private tool pack {pack!r} shadows a public pack")
+        TOOL_PACK_DESCRIPTIONS[pack] = description
 
 
-_PRIVATE_CATALOG: list[dict[str, str]] = []
+# --- Tool packs (docs/design/template/template-tool-availability.md) ---
+# A catalog entry with `"pack": <name>` is offered only where the deployment
+# enables that pack (TOOL_PACKS / the _TOOL_PACKS substitution). Use a pack for
+# a tool that belongs to one customer or integration; a general-purpose tool
+# takes no pack and is offered everywhere. Every pack is declared here (or in a
+# private package's TOOL_PACKS) — the availability tests fail on one that isn't.
+TOOL_PACK_DESCRIPTIONS: dict[str, str] = {
+    "energy": "Power-purchase-agreement analysis and ENTSO-E market prices.",
+    "ailang": "AILANG agent inboxes: send, list, read and acknowledge messages.",
+}
+
+_PRIVATE_CATALOG: list[dict[str, Any]] = []
 _merge_private_tools()
 
 # Tools handled entirely outside this registry (no ValueError for these)
@@ -571,7 +613,7 @@ _MCP_TOOL = "mcp"
 # Keep this in sync with TOOL_REGISTRY + _MODEL_AWARE. The api_tests
 # guard (test_tools_route) asserts every catalog `name` is a known,
 # resolvable tool so a rename can't silently orphan a picker entry.
-TOOL_CATALOG: list[dict[str, str]] = [
+TOOL_CATALOG: list[dict[str, Any]] = [
     {
         "name": "my_context",
         "label": "Your setup",
@@ -605,6 +647,7 @@ TOOL_CATALOG: list[dict[str, str]] = [
             "unless the page needs JavaScript to show anything."
         ),
         "category": "Search",
+        "requires_env": ("BROWSER_SERVICE_ENABLED",),
     },
     {
         "name": "ask_assistant",
@@ -616,6 +659,7 @@ TOOL_CATALOG: list[dict[str, str]] = [
             "single lookup."
         ),
         "category": "Agents",
+        "requires_env": ("RESIDENT_AGENT_URL", "RESIDENT_AGENT_PER_USER"),
     },
     {
         "name": "list_documents",
@@ -648,6 +692,20 @@ TOOL_CATALOG: list[dict[str, str]] = [
         "category": "Documents",
     },
     {
+        "name": "import_drive_file",
+        "label": "Add a Drive file to documents",
+        "description": "Bring a Google Drive file in as a parsed document that stays up to date with Drive.",
+        "category": "Documents",
+        "requires_env": ("GOOGLE_OAUTH_CLIENT_ID",),
+    },
+    {
+        "name": "save_document_to_drive",
+        "label": "Save a document to Drive",
+        "description": "Save one of the person's documents to their Google Drive, or update the file saved before.",
+        "category": "Documents",
+        "requires_env": ("GOOGLE_OAUTH_CLIENT_ID",),
+    },
+    {
         "name": "list_bucket_documents",
         "label": "Browse a storage bucket",
         "description": "List files in a connected cloud storage bucket before reading them.",
@@ -658,24 +716,28 @@ TOOL_CATALOG: list[dict[str, str]] = [
         "label": "Message an AILANG agent",
         "description": "Send a message to an AILANG agent or team inbox that an admin has allowed.",
         "category": "Communication",
+        "pack": "ailang",
     },
     {
         "name": "ailang_inbox_list",
         "label": "List AILANG inbox messages",
         "description": "See unread counts and messages in the AILANG inboxes an admin has made readable.",
         "category": "Communication",
+        "pack": "ailang",
     },
     {
         "name": "ailang_inbox_read",
         "label": "Read an AILANG message",
         "description": "Read one AILANG inbox message in full.",
         "category": "Communication",
+        "pack": "ailang",
     },
     {
         "name": "ailang_inbox_ack",
         "label": "Mark AILANG messages read",
         "description": "Mark AILANG inbox messages read or unread (self-hosted deployments with the ailang CLI).",
         "category": "Communication",
+        "pack": "ailang",
     },
     {
         "name": "code_execution",
@@ -694,29 +756,61 @@ TOOL_CATALOG: list[dict[str, str]] = [
         "label": "Extract PPA clauses",
         "description": "Pull structured clauses (with citations) from a power-purchase agreement.",
         "category": "Energy (PPA)",
+        "pack": "energy",
     },
     {
         "name": "compare_ppa_contracts",
         "label": "Compare PPA contracts",
         "description": "Compare two power-purchase agreements side by side.",
         "category": "Energy (PPA)",
+        "pack": "energy",
     },
     {
         "name": "map_ppa_obligations",
         "label": "Analyze PPA obligations",
         "description": "Map a power-purchase agreement into a verified obligation timeline and settlement model.",
         "category": "Energy (PPA)",
+        "pack": "energy",
     },
     {
         "name": "entsoe_day_ahead_prices",
         "label": "Energy market prices",
         "description": "Look up ENTSO-E day-ahead electricity prices.",
         "category": "Energy (PPA)",
+        "pack": "energy",
+        "requires_env": ("ENTSOE_PROJECT",),
+    },
+    {
+        "name": "billing_report",
+        "label": "Cloud costs",
+        "description": (
+            "Google Cloud spend month to date vs last month and the budget, from the billing export. "
+            "Platform admins only."
+        ),
+        "category": "Operations",
+        "requires_env": ("BILLING_EXPORT_TABLE",),
     },
 ]
 
 
 TOOL_CATALOG.extend(_PRIVATE_CATALOG)
+
+
+def _log_tool_availability() -> None:
+    """One startup line naming each catalog tool this deployment hides, and why."""
+    from adk.tool_availability import unavailable_reason
+
+    hidden = {e["name"]: r for e in TOOL_CATALOG if (r := unavailable_reason(e)) is not None}
+    if hidden:
+        logger.info(
+            "tool availability: %d of %d catalog tools offered; hidden: %s",
+            len(TOOL_CATALOG) - len(hidden),
+            len(TOOL_CATALOG),
+            "; ".join(f"{name} ({reason})" for name, reason in sorted(hidden.items())),
+        )
+
+
+_log_tool_availability()
 
 
 def catalog_tool_names() -> set[str]:
@@ -790,7 +884,8 @@ def resolve_mcp_tools(
     Called from agent.py when "mcp" appears in the skill's tool list.
 
     Args:
-        tool_configs: Per-tool config dict; reads tool_configs["mcp"]["servers"].
+        tool_configs: Per-tool config dict; reads tool_configs["mcp"]["servers"]
+            and the optional per-server narrowing tool_configs["mcp"]["tools"].
         user_email: the authenticated user's email, closed over by any
             per-call header provider. NOT the ADK ``user_id``, which is the
             Firebase UID — every policy on this platform is keyed on email and
@@ -808,12 +903,24 @@ def resolve_mcp_tools(
             toolset (G42). The exception message lists the missing IDs
             so the operator can fix the seed.
     """
-    server_ids: list[str] = (tool_configs.get("mcp") or {}).get("servers", [])
+    mcp_config = tool_configs.get("mcp") or {}
+    server_ids: list[str] = mcp_config.get("servers", [])
     if not server_ids:
         return []
     from tools.mcp.registry import get_mcp_tools_with_status
 
-    resolved, missing = get_mcp_tools_with_status(server_ids, user_email, user_domain, group_tags)
+    # Optional per-server narrowing: {"google-drive": ["create_file"]} gives this
+    # skill only that tool from the server. Malformed entries are refused, not ignored.
+    narrow = mcp_config.get("tools") or None
+    if narrow is not None and not (
+        isinstance(narrow, dict)
+        and all(isinstance(v, list) and all(isinstance(n, str) for n in v) for v in narrow.values())
+    ):
+        raise McpServerResolutionError(
+            "tool_configs.mcp.tools must map a server id to a list of tool names, "
+            f"e.g. {{'google-drive': ['create_file']}}; got {narrow!r}"
+        )
+    resolved, missing = get_mcp_tools_with_status(server_ids, user_email, user_domain, group_tags, narrow=narrow)
     if missing:
         # G42: fail-loud at agent-build time. The agent built with a
         # subset of declared servers can't fulfil the SKILL.md's

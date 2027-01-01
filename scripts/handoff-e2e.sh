@@ -24,6 +24,9 @@ case "$ENV" in
   *) echo "usage: $0 [dev|test|prod]" >&2; exit 2 ;;
 esac
 
+# A PPA the target deployment really holds; the prompts below ask for it by name.
+HANDOFF_PPA="${HANDOFF_PPA:?set HANDOFF_PPA to the name of a PPA in this deployment}"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 MINT="${REPO_ROOT}/.claude/skills/aiplatform-cli/scripts/mint-token.sh"
@@ -161,13 +164,13 @@ _run_flow() {  # $1 = label ; $2 = flow ; $3 = message
 
 rc=0
 echo "-- AUTO handoff --" >&2
-_run_flow "AUTO (extract clauses -> Contract Expert)" auto "extract the clauses of the Google LEAP ppa" || rc=$?
+_run_flow "AUTO (extract clauses -> Contract Expert)" auto "extract the clauses of the ${HANDOFF_PPA} ppa" || rc=$?
 echo "-- CONFIRM handoff (one card, no spam loop) --" >&2
 _run_flow "CONFIRM (analyse obligations -> PPA Obligation Analysis)" confirm \
-  "analyse and quantify the net settlement obligations of the Google LEAP PPA contract" || rc=$?
+  "analyse and quantify the net settlement obligations of the ${HANDOFF_PPA} PPA contract" || rc=$?
 echo "-- DOCUMENT pipeline (list + fetch + artifact roundtrip) --" >&2
 _run_flow "DOCUMENT (list + fetch + offload/retrieve)" document \
-  "list my PPA documents, then fetch the full content of the Google LEAP PPA and summarise it in one sentence" || rc=$?
+  "list my PPA documents, then fetch the full content of the ${HANDOFF_PPA} PPA and summarise it in one sentence" || rc=$?
 
 if [ "$rc" -eq 0 ]; then
   echo "== handoff-e2e: AUTO + DOCUMENT verified on ${ENV}. Confirm-card/form UX: real-browser pass. =="

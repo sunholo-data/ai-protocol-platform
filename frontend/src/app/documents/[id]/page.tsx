@@ -21,6 +21,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { BRANDING } from "@/lib/branding";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { SignInRequired } from "@/components/chat/SignInRequired";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { PageLoading } from "@/components/ui/skeleton";
 
 type Doc = {
   id: string;
@@ -90,9 +93,18 @@ export default function DocumentPage() {
     }
   };
 
-  if (loading) return <Centered>Loading…</Centered>;
+  if (loading) return <PageLoading />;
   if (!user) return <SignInRequired />;
-  if (state.kind === "loading") return <Centered>Opening the document…</Centered>;
+  if (state.kind === "loading") {
+    return (
+      <Centered>
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner />
+          Opening the document…
+        </p>
+      </Centered>
+    );
+  }
   if (state.kind === "error") {
     return (
       <Centered>
@@ -114,14 +126,14 @@ export default function DocumentPage() {
           <p className="text-sm text-muted-foreground">Styled with {state.doc.templateUsed}</p>
         ) : null}
         <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
+          <Button
             onClick={() => void download(name)}
-            disabled={busy}
-            className="border border-border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+            pending={busy}
+            pendingLabel="Downloading…"
+            className="rounded-none"
           >
-            {busy ? "Downloading…" : "Download"}
-          </button>
+            Download
+          </Button>
           <Link href="/" className="px-4 py-2 text-sm text-muted-foreground hover:underline">
             Open {BRANDING.appName}
           </Link>

@@ -16,6 +16,7 @@ import { fetchWithAuth } from "@/lib/apiClient";
 import { SignInRequired } from "@/components/chat/SignInRequired";
 import { useConfirm } from "@/components/ui/confirm";
 import { PageLoading } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 
 type PermType = "user" | "domain" | "wildcard";
 type PermDoc = {
@@ -227,13 +228,16 @@ export default function ToolPermissionsPage() {
                     >
                       Edit
                     </button>
-                    <button
+                    <Button
+                      variant="destructive-outline"
+                      size="sm"
                       onClick={() => remove(d.doc_id)}
-                      disabled={deletingId === d.doc_id}
-                      className="ml-2 rounded-md border px-2 py-1 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/30"
+                      pending={deletingId === d.doc_id}
+                      pendingLabel="Deleting…"
+                      className="ml-2 h-auto px-2 py-1 font-normal"
                     >
-                      {deletingId === d.doc_id ? "Deleting…" : "Delete"}
-                    </button>
+                      Delete
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -248,6 +252,7 @@ export default function ToolPermissionsPage() {
         <div className="grid gap-2">
           <input
             className="rounded-md border px-3 py-2 text-sm font-mono"
+            aria-label="Id"
             placeholder="id — email, domain (e.g. energy.example), or * for wildcard"
             value={docId}
             onChange={(e) => {
@@ -269,12 +274,14 @@ export default function ToolPermissionsPage() {
           </label>
           <input
             className="rounded-md border px-3 py-2 text-sm font-mono"
+            aria-label="Tools"
             placeholder="tools — comma/space separated, or * for all (e.g. ai_search, list_documents)"
             value={tools}
             onChange={(e) => setTools(e.target.value)}
           />
           <input
             className="rounded-md border px-3 py-2 text-sm font-mono"
+            aria-label="Denied tools"
             placeholder="denied — comma/space separated (wins over tools); leave blank for none"
             value={denied}
             onChange={(e) => setDenied(e.target.value)}
@@ -283,13 +290,15 @@ export default function ToolPermissionsPage() {
             <button onClick={resetForm} disabled={busy} className="rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted/40 disabled:opacity-50">
               Clear
             </button>
-            <button
+            <Button
               onClick={upsert}
-              disabled={busy || !docId.trim()}
-              className="rounded-md border px-3 py-2 text-sm hover:bg-muted/40 disabled:opacity-50"
+              disabled={!docId.trim()}
+              pending={busy}
+              pendingLabel="Saving…"
+              className="px-3 font-normal"
             >
-              {busy ? "Saving…" : "Save doc"}
-            </button>
+              Save doc
+            </Button>
           </div>
         </div>
         {notice && <p className="mt-2 text-xs text-muted-foreground">{notice}</p>}

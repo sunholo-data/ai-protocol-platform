@@ -1,6 +1,6 @@
 """Shared test doubles that model PRODUCTION semantics.
 
-Why this package exists (v6.19.0, AIPLA #35 + #37): the default doubles are
+Why this package exists (v6.19.0, fork feedback #35 + #37): the default doubles are
 more permissive than the real services, so a whole class of bug is invisible to
 CI and only appears on a deployed environment — usually during a demo.
 

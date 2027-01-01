@@ -7,7 +7,7 @@
 **Dependencies**: None (can run in parallel with other template PRs)  
 **Created**: 2026-05-21  
 **Last Updated**: 2026-06-05  
-**Source items**: #9 #19 #20 #21 (CPH Uni AIPLA upstream feedback)
+**Source items**: #9 #19 #20 #21 (education-fork upstream feedback)
 
 ## Implementation Status (audit 2026-06-05)
 

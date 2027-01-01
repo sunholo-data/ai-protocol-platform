@@ -7,7 +7,7 @@ import type { ProjectSession, useProjectSessions } from "@/hooks/useProjects";
 
 /**
  * The sidebar's history while the chat is in a project: that project's chats
- * (started in it, or that used one of its documents — "used EDP.pdf"), with a
+ * (started in it, or that used one of its documents — "used Orion.pdf"), with a
  * line saying so and a way out to every chat. The same list component as the
  * normal history, so a project chat screen reads like any other.
  */

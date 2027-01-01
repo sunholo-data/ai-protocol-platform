@@ -225,7 +225,7 @@ toolConfigs:
 ```
 
 **Naming convention for forks:** prefix custom surface IDs with your fork's
-name to avoid collisions with built-in defaults — `aipla:teacher-grid`,
+name to avoid collisions with built-in defaults — `classroom:teacher-grid`,
 `playground:group-1`. The framework doesn't enforce this, but it'll save
 you a debugging session when a future template adds a `dashboard` default
 that conflicts with yours.

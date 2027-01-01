@@ -1,6 +1,6 @@
 ---
 title: Working with documents
-summary: Upload a document, check it's ready, open it beside the chat, ask about it, edit a passage, download, rename or delete it.
+summary: Upload a document, check it's ready, open it beside the chat, ask about it or about a picture, video or audio clip, edit a passage, download, rename or delete it.
 audience: user
 order: 30
 surfaces:
@@ -8,7 +8,9 @@ surfaces:
   - frontend/src/components/document/
   - frontend/src/components/chat/InContextBadge.tsx
   - frontend/src/components/chat/SkillExamplesPicker.tsx
-reviewed: 2026-10-27
+  - backend/adk/show_media.py
+  - backend/adk/look_at_media.py
+reviewed: 2026-11-26
 ---
 
 Every document you upload is read once and kept in your library under **Files** in the sidebar, so you can come back to it in any chat. This page is about single documents; to upload or organise many at once, see [Working with folders](folders.md#upload-a-whole-folder).
@@ -77,6 +79,16 @@ Each open document has a checkbox on its tab:
 Close a tab with the **×** that appears when you hover over it. The document stays in your library.
 
 ![The document tab Kick-off meeting notes.docx with a ticked orange checkbox, a DOCX label and the file name.](img/documents/06-in-this-conversation.png "Ticked: the assistant reads it.")
+
+## Pictures, video and audio
+
+Upload pictures, video (`mp4`, `m4v`, `mov`, `webm`) and audio (`mp3`, `wav`, `m4a`, `ogg`, `flac`) the same way as any other document. They're kept in your library under **Files**.
+
+- **To see one:** ask for it, for example "Show me the photos from the site visit" or "Play the recording of Tuesday's call". It appears in the reply, with a player for video and audio, and in a tab named Media in the workspace.
+- **To ask about one:** open it or name it and ask as normal, for example "What does this photo show?" or "Summarise this voice note". The assistant looks at the picture itself, or listens to the clip and works from what was said and shown, rather than going by the file name.
+
+> [!NOTE]
+> The assistant can look at or listen to a file of up to 20 MB from your own library or the project you're chatting in.
 
 ## Edit a passage
 

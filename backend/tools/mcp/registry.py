@@ -72,6 +72,7 @@ from google.adk.tools.mcp_tool.mcp_session_manager import (
 from google.adk.tools.mcp_tool.mcp_toolset import McpToolset
 
 from db.firestore import get_document
+from integrations.google_oauth.broker import token_broker
 from tools.mcp.id_token_cache import IdTokenUnavailable, get_id_token
 
 log = logging.getLogger(__name__)
@@ -169,6 +170,12 @@ SERVER_ID_ATTR = "_aitana_mcp_server_id"
 # rationale. Lives on the connection params headers dict, merged with any
 # server-configured headers (operator-supplied value wins on collision).
 UI_CAPABILITY_HEADER = "x-aitana-mcp-ui-supported"
+
+# `auth.mode` on an mcp_servers doc: the server is called with the
+# REQUESTING user's own Google access token, supplied per call by the TokenBroker
+# (integrations/google_oauth/broker.py) through ADK's header_provider. Pre-flight
+# must have run `token_broker.ensure_fresh(uid)` for the turn.
+PER_USER_GOOGLE_OAUTH = "per_user_google_oauth"
 UI_CAPABILITY_MIME_TYPE = "text/html;profile=mcp-app"
 
 
@@ -209,7 +216,10 @@ def _build_header_provider(
     ``auth: "github_app"`` gets a GitHub App token scoped to this caller's
     repositories instead (tools/mcp/github_app_auth.py).
     """
-    auth = (config.get("auth") or "").strip().lower()
+    # `auth` is a string ("google_id_token" / "github_app") or, for a per-user
+    # server, a dict {"mode": ...} handled in _build_toolset.
+    auth = config.get("auth")
+    auth = auth.strip().lower() if isinstance(auth, str) else ""
     if auth == "github_app":
         from auth.access_context import AccessContext
         from tools.mcp import github_app_auth
@@ -310,16 +320,30 @@ class TaggedMcpToolset(McpToolset):
     # is per-request). Once the agent cache (v6.14.0) keeps this toolset instance
     # alive across turns, this memo means the ~network handshake happens once per
     # instance per TTL, not once per turn. The tool CALL still opens its own
-    # session; only the schema LISTING is cached. MCP tool lists are context-
-    # independent, so caching across readonly_contexts is safe.
+    # session; only the schema LISTING is cached. For a static-credential server
+    # the listing is context-independent, so one entry is shared across callers.
+    # A PER-USER server (auth.mode, ) lists with the caller's own
+    # bearer, so its cache is keyed by user_id — user B is never served a listing
+    # fetched with user A's credential — and a context-less listing isn't cached.
     _TOOLS_CACHE_TTL = 300.0
 
-    def __init__(self, *, server_id: str, render: dict | None = None, workbench: str = "", **kwargs: Any) -> None:
+    def __init__(
+        self,
+        *,
+        server_id: str,
+        per_user: bool = False,
+        per_user_url: str = "",
+        render: dict | None = None,
+        workbench: str = "",
+        **kwargs: Any,
+    ) -> None:
         super().__init__(**kwargs)
         self._aitana_server_id = server_id
+        self._per_user = per_user
+        self._per_user_url = per_user_url
         self._aitana_render = render or {}
         self._aitana_workbench = workbench
-        self._tools_cache: tuple[float, list] | None = None
+        self._tools_cache: dict[Any, tuple[float, list]] = {}
         # Shared-instance close guard (2026-09-30, 300s MCP hang). The agent
         # cache shares this toolset between CONCURRENT turns, and every turn's
         # Runner.close() (ag_ui_adk, in its finally) closes every toolset in
@@ -358,16 +382,66 @@ class TaggedMcpToolset(McpToolset):
 
         return _run
 
+    def _private_only(self, run_async):
+        """Refuse a per-user call in a SHARED channel turn.
+
+        A per-user server answers with the caller's own access. In a group
+        channel (a chat-server thread) everyone can read the reply, so one
+        person's Drive would be shown to the whole room; a hand-off between
+        skills reaches here without passing any per-skill check. Refuse before
+        any call leaves and flag the turn, so the channel adapter can re-run it
+        one-to-one (tools/channel_privacy.py). Web and DM turns are not shared.
+        """
+        server_id = self._aitana_server_id
+
+        @functools.wraps(run_async)
+        async def _run(*args: Any, **kwargs: Any) -> Any:
+            from tools.channel_privacy import PrivateOnly, require_private
+
+            try:
+                require_private(server_id, always=True)
+            except PrivateOnly:
+                log.info("mcp_registry: %s refused in a shared channel turn; moving to DMs", server_id)
+                return {"error": PrivateOnly.message}
+            return await run_async(*args, **kwargs)
+
+        return _run
+
     @property
     def aitana_server_id(self) -> str:
         return self._aitana_server_id
 
+    @property
+    def per_user(self) -> bool:
+        """True when calls carry the requesting user's own credential (auth.mode) — see pre-flight."""
+        return self._per_user
+
     async def get_tools(self, readonly_context: ReadonlyContext | None = None):  # type: ignore[override]
-        cached = self._tools_cache
+        granted: frozenset[str] | None = None
+        if self._per_user:
+            user_id = readonly_context.user_id if readonly_context is not None else None
+            if user_id is not None:
+                from integrations.google_oauth.broker import token_broker
+
+                granted = token_broker.granted_scopes(user_id)
+            # Keyed by the grant too: after a reconnect that adds a product, its tools appear.
+            cache_key = (user_id, tuple(sorted(granted or ()))) if user_id is not None else None
+            cacheable = cache_key is not None
+        else:
+            cache_key, cacheable = None, True
+        cached = self._tools_cache.get(cache_key) if cacheable else None
         if cached is not None and (time.monotonic() - cached[0]) < self._TOOLS_CACHE_TTL:
             return cached[1]
         async with self._lease():
             tools = await super().get_tools(readonly_context=readonly_context)
+        if self._per_user and granted is not None:
+            # A connected person sees only the tools of products their grant covers. Without a
+            # cached grant (not connected, or a hand-off before its first call) every tool stays
+            # listed and answers "connect first" when called (tools.mcp.google_tools).
+            from integrations.google_oauth import products
+
+            allowed = set(products.granted_tools(self._aitana_server_id, granted))
+            tools = [tool for tool in tools if tool.name in allowed]
         for tool in tools:
             render = getattr(self, "_aitana_render", {}).get(tool.name)
             if isinstance(render, dict) and render.get("kind") == "series":
@@ -377,12 +451,23 @@ class TaggedMcpToolset(McpToolset):
                 # of this server is offered to that kind's renderer, which
                 # draws the ones it knows and ignores the rest.
                 tool._aitana_render_config = {"kind": workbench, "server_id": self._aitana_server_id}
+            elif self._per_user:
+                # Google's per-user servers get their product's workbench tab (adk.a2ui_google_render).
+                tool._aitana_render_config = {"kind": "google_workspace", "server_id": self._aitana_server_id}
+            if self._per_user:
+                # Google's own per-user servers: the call goes through the approval-aware bridge.
+                from tools.mcp import google_tools
+
+                tool.run_async = google_tools.runner(self._aitana_server_id, tool.name, self._per_user_url)
             tool.run_async = self._leased(tool.run_async)
+            if self._per_user:
+                tool.run_async = self._private_only(tool.run_async)
             try:
                 setattr(tool, SERVER_ID_ATTR, self._aitana_server_id)
             except Exception as exc:  # pragma: no cover - defensive
                 log.debug("mcp_registry: failed to tag tool %r with server_id: %s", tool, exc)
-        self._tools_cache = (time.monotonic(), tools)
+        if cacheable:
+            self._tools_cache[cache_key] = (time.monotonic(), tools)
         return tools
 
 
@@ -410,8 +495,43 @@ def get_mcp_tools(
     return resolved
 
 
+def narrow_config(server_id: str, config: dict, names: list[str]) -> dict | None:
+    """``config`` limited to the tools a skill names (``tool_configs.mcp.tools``).
+
+    Only ever narrows: a name the server row doesn't allow stays out. Returns a
+    copy (the row is cached and shared), or None when no tool is left.
+    """
+    allowed = config.get("tool_filter")
+    if allowed is not None and not isinstance(allowed, list):
+        return {**config}  # malformed: _build_toolset refuses it and says why
+    tools = [name for name in names if allowed is None or name in allowed]
+    if not tools:
+        return None
+    return {**config, "tool_filter": tools}
+
+
+def _optional_google_tools(server_id: str, config: dict, names: list[str]) -> bool:
+    """True when a skill narrowed a per-user Google server to tools this env's products don't enable.
+
+    That is a deployment choice (GOOGLE_WORKSPACE_PRODUCTS), not a broken seed:
+    the skill runs without those tools rather than failing to build (G42).
+    """
+    auth = config.get("auth")
+    if not (isinstance(auth, dict) and auth.get("mode") == PER_USER_GOOGLE_OAUTH):
+        return False
+    from integrations.google_oauth import products
+
+    known = {t for p in products.PRODUCTS.values() if p.server_id == server_id for t in p.tools}
+    # Every name must be a real product tool (a typo stays a loud G42 error) and none enabled here.
+    return set(names) <= known and not set(names) & set(products.server_tools(server_id))
+
+
 def get_mcp_tools_with_status(
-    server_ids: list[str], user_email: str = "", user_domain: str = "", group_tags: frozenset[str] = frozenset()
+    server_ids: list[str],
+    user_email: str = "",
+    user_domain: str = "",
+    group_tags: frozenset[str] = frozenset(),
+    narrow: dict[str, list[str]] | None = None,
 ) -> tuple[list[McpToolset], list[str]]:
     """Resolve server IDs to toolsets AND track which ones failed.
 
@@ -430,6 +550,10 @@ def get_mcp_tools_with_status(
           * returned None (no document under mcp_servers/{id}), OR
           * had a config that `_build_toolset` couldn't honour
             (e.g. no `url` field).
+
+    ``narrow`` (a skill's ``tool_configs.mcp.tools``) limits a server to the
+    tools named for it, e.g. a Sheets skill that may only ``create_file`` on
+    Drive. It never widens the server row's ``tool_filter``.
     """
     resolved: list[McpToolset] = []
     missing: list[str] = []
@@ -446,6 +570,17 @@ def get_mcp_tools_with_status(
             missing.append(server_id)
             continue
 
+        names = (narrow or {}).get(server_id)
+        if names is not None:
+            if _optional_google_tools(server_id, config, names):
+                log.info("mcp_registry: %s tools %s are not enabled here (products); left out", server_id, names)
+                continue
+            narrowed = narrow_config(server_id, config, names)
+            if narrowed is None:
+                log.error("mcp_registry: skill names %s on %r but the server row allows none of them", names, server_id)
+                missing.append(server_id)
+                continue
+            config = narrowed
         toolset = _build_toolset(server_id, config, user_email, user_domain, group_tags)
         if toolset is None:
             # _build_toolset already logged the reason (missing url, etc).
@@ -565,7 +700,14 @@ def _build_toolset(
             url=url, headers=headers, timeout=timeout, sse_read_timeout=read_timeout
         )
 
-    header_provider = _build_header_provider(server_id, config, user_email, user_domain, group_tags)
+    tool_filter = config.get("tool_filter") or None
+    if tool_filter is not None and not (
+        isinstance(tool_filter, list) and all(isinstance(name, str) for name in tool_filter)
+    ):
+        # ADK selects NO tools for a truthy non-list filter — the skill would run toolless and silently
+        # find nothing. Refuse instead, so the strict resolver (G42) names the server.
+        log.error("mcp_registry: server %r has a malformed tool_filter (must be a list of tool names)", server_id)
+        return None
 
     render = config.get("render") or {}
     if isinstance(render, dict):
@@ -575,10 +717,77 @@ def _build_toolset(
     else:
         render = {}
     workbench = config.get("workbench")
+    workbench = workbench.strip().lower() if isinstance(workbench, str) else ""
+
+    # Two `auth` shapes coexist on mcp_servers rows:
+    #   auth: "google_id_token" / "github_app" — service-side credential + caller-identity headers
+    #                                            (see _build_header_provider)
+    #   auth: {"mode": "per_user_google_oauth"} — the CALLER's own Google access token
+    auth = config.get("auth")
+    auth_mode = auth.get("mode") if isinstance(auth, dict) else None
+    if auth_mode is None:
+        return TaggedMcpToolset(
+            render=render,
+            workbench=workbench,
+            server_id=server_id,
+            connection_params=connection,
+            tool_filter=tool_filter,
+            header_provider=_build_header_provider(server_id, config, user_email, user_domain, group_tags),
+        )
+    if auth_mode != PER_USER_GOOGLE_OAUTH:
+        log.error("mcp_registry: server %r has unknown auth.mode %r; refusing to build it", server_id, auth_mode)
+        return None
+    if not tool_filter:
+        # The hosted Google servers also expose write tools (create_file, send_message …). Without an
+        # explicit allowlist they would reach the model — so fail closed.
+        log.error("mcp_registry: per-user server %r declares no tool_filter; refusing to build it", server_id)
+        return None
+    from integrations.google_oauth import products
+
+    if server_id not in products.SERVER_URLS:
+        log.error("mcp_registry: per-user server %r is not a known Google Workspace server; refusing it", server_id)
+        return None
+    if not _is_google_endpoint(url) and not _is_loopback_http(url):
+        # Calls carry the person's own Google token: never to anything but Google (or a loopback test server).
+        log.error("mcp_registry: per-user server %r points outside googleapis.com; refusing it", server_id)
+        return None
+    # The row's allowlist can only narrow what the deployment's enabled products allow:
+    # a row listing write tools in an env that enables only reading gets the read tools.
+    ceiling = set(products.server_tools(server_id))
+    tool_filter = [name for name in tool_filter if name in ceiling]
+    if not tool_filter:
+        log.error("mcp_registry: per-user server %r has no tools enabled here (products); refusing it", server_id)
+        return None
     return TaggedMcpToolset(
         render=render,
-        workbench=workbench.strip().lower() if isinstance(workbench, str) else "",
+        workbench=workbench,
         server_id=server_id,
+        per_user=True,
+        per_user_url=url,
         connection_params=connection,
-        header_provider=header_provider,
+        tool_filter=tool_filter,
+        header_provider=_listing_headers,
     )
+
+
+def _is_google_endpoint(url: str) -> bool:
+    from urllib.parse import urlparse
+
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    return parsed.scheme == "https" and host.endswith(".googleapis.com")
+
+
+def _listing_headers(ctx: Any) -> dict[str, str]:
+    """Headers for listing a per-user Google server's tools: the person's bearer when cached, else none.
+
+    Google answers ``tools/list`` without auth, so a front door can list a Google
+    skill's tools for someone who never connected. Calls don't use this: they
+    go through tools.mcp.google_tools with the person's own token.
+    """
+    from integrations.google_oauth.broker import TokenNotPreflighted
+
+    try:
+        return token_broker.headers_for(ctx)
+    except TokenNotPreflighted:
+        return {}

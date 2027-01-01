@@ -1,6 +1,6 @@
 "use client";
 
-/** AIPLA's auto-read preference, shared by every control and reply bubble. */
+/** The education fork's auto-read preference, shared by every control and reply bubble. */
 import { useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "platform.voice.auto_read";

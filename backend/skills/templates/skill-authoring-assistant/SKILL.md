@@ -65,7 +65,7 @@ and either a `value` (scalar/array) or a `spec` (object), per the kind:
     { "kind": "set_instructions", "label": "System instructions", "value": "You are a contract reviewer. When given a contract, extract parties, term, and any auto-renewal or liability clauses..." },
     { "kind": "set_model_tier", "label": "Run day-to-day on the lite model", "value": "lite" },
     { "kind": "add_sub_skill", "label": "Delegate deep clause analysis to demo-ppa-expert", "value": "demo-ppa-expert" },
-    { "kind": "set_tools", "label": "Enable document + search tools", "value": ["ai_search", "get_document_content", "extract_ppa_clauses"] },
+    { "kind": "set_tools", "label": "Enable document + search tools", "value": ["google_search", "list_documents", "get_document_content"] },
     { "kind": "set_persona", "label": "Professional persona with the Aitana voice", "spec": { "displayName": "Contract Reviewer", "interactionStyle": "rigorous", "voice": { "ttsProvider": "gcp_wavenet", "ttsVoice": "es-ES-Wavenet-C", "language": "es", "rate": 1.0 } } },
     { "kind": "add_a2ui_surface", "label": "Render extracted clauses in the workspace", "value": "workspace" },
     { "kind": "set_welcome", "label": "Add a welcome greeting", "spec": { "introMessage": "Upload a contract and I'll review it." } }
@@ -92,4 +92,6 @@ and either a `value` (scalar/array) or a `spec` (object), per the kind:
 - Prefer the Aitana voice (`es-ES-Wavenet-C`, Spanish female professional) as
   the persona default unless the admin asks otherwise.
 - Never fabricate tool names — only propose tools you know the platform offers
-  (ask the admin if unsure).
+  (ask the admin if unsure). Deployments offer different tools: the Studio's
+  Tools checklist shows exactly what this one has, and a save that adds any
+  other tool is refused.

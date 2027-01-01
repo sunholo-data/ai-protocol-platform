@@ -17,23 +17,24 @@ service cloud.firestore {
 
     // Email-bearing auth — for paths that need an identifiable real user
     // (admin, domain/specific access-control evaluation).
+    // The address must be verified: anyone can type one they do not own.
     function isIdentified() {
-      return isAuthenticated() && request.auth.token.email != null;
+      return isAuthenticated() &&
+             request.auth.token.email != null &&
+             request.auth.token.email_verified == true;
     }
 
     // Platform super-admin. Driven by the signed `aitana-admin` group-tag claim
     // (v6.9.0 unified admin identity — mirrors auth/admin_roles.is_platform_admin,
     // so the rules-admin and backend-admin can no longer diverge).
     //
-    // The hardcoded email is a TRANSITIONAL fallback, retained ONLY until the
-    // `aitana-admin` tag is bootstrapped onto the platform admin(s) — removing it
-    // before then would lock out an admin who doesn't yet hold the claim. Drop it
-    // in a follow-up once every current admin holds the claim (admin-completion M1).
+    // NEVER grant admin by email address. An email is only as trustworthy as the
+    // sign-up flow: where self sign-up is open, anyone can register the address
+    // and become admin. Grant the `aitana-admin` tag instead.
     function isAdmin() {
       return isIdentified() &&
-             ((request.auth.token.groupTags != null &&
-               request.auth.token.groupTags.hasAny(['aitana-admin'])) ||
-              request.auth.token.email == 'owner@yourcompany.com');
+             request.auth.token.groupTags != null &&
+             request.auth.token.groupTags.hasAny(['aitana-admin']);
     }
 
     // Generic 5-type access-control evaluator.
@@ -65,7 +66,7 @@ service cloud.firestore {
                   isAdmin() ||
                   // Domain match
                   (ac.type == 'domain' &&
-                   request.auth.token.email.matches('.*@' + ac.domain)) ||
+                   request.auth.token.email.split('@')[1] == ac.domain) ||
                   // Specific email list
                   (ac.type == 'specific' &&
                    request.auth.token.email in ac.emails) ||
@@ -254,6 +255,33 @@ service cloud.firestore {
     }
 
     // ==================
+    // Google OAuth Tokens
+    // ==================
+    // `user_google_tokens/{uid}` carries the AES-GCM-encrypted Drive refresh
+    // token. Explicit deny-all: unlike `user_settings` above, owner-read is
+    // NOT safe here — it would hand the browser the (encrypted) ciphertext.
+    // Backend Admin-SDK access bypasses these rules by design; decryption
+    // happens only inside the backend's TokenBroker.
+    // docs/design/v6.44.0/google-drive-per-user-oauth.md
+    match /user_google_tokens/{uid} {
+      allow read, write: if false;
+    }
+    // In-flight connects: the PKCE verifier between /connect and /callback,
+    // keyed by the state nonce. Readable, it would let a client redeem a code.
+    match /google_oauth_pending/{nonce} {
+      allow read, write: if false;
+    }
+    // Google Workspace writes waiting for a person's approval (Google's
+    // requestState and the exact arguments), and the audit of writes done.
+    // Backend only. docs/design/v6.46.0/google-workspace-read-write.md
+    match /google_workspace_approvals/{ref} {
+      allow read, write: if false;
+    }
+    match /google_workspace_actions/{id} {
+      allow read, write: if false;
+    }
+
+    // ==================
     // Channel Routes  (channels framework M2 — per-guild/per-room access)
     // ==================
     // `channel_routes/{channel}_{guild_id}` (e.g., `discord_842...`) carries
@@ -294,6 +322,35 @@ service cloud.firestore {
     // ==================
     match /mcp_tokens/{tokenHash} {
       allow read, write: if false;
+    }
+
+    // ==========================================
+    // OIDC BFF state (Sunholo auth-server)
+    // ==========================================
+    // All OIDC session, identity-link, replay-guard, and invite-acceptance docs
+    // are read/written exclusively server-side via the Next.js BFF and FastAPI
+    // backend using ADC/Admin SDK. Explicitly deny client access.
+    match /identity_links/{linkId} {
+      allow read, write: if false;
+    }
+
+    match /oidc_sessions/{sid} {
+      allow read, write: if false;
+    }
+
+    match /oidc_hook_replays/{sig} {
+      allow read, write: if false;
+    }
+
+    match /oidc_invites/{inviteId} {
+      allow read, write: if false;
+    }
+
+    // Dev mail outbox: admin-readable for verifying magic-link / invite links
+    // before transactional email DNS is configured; server-only writes.
+    match /oidc_dev_mail_outbox/{msgId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
   }
 }

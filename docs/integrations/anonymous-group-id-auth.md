@@ -83,7 +83,7 @@ The platform supports a single backend serving multiple frontends — each front
               ┌─────────────────────┼─────────────────────┐
               ▼                     ▼                     ▼
    ┌──────────────────┐  ┌──────────────────┐  ┌─────────────────────┐
-   │ platform-       │  │ platform-       │  │ aipla-classroom-    │
+   │ platform-       │  │ platform-       │  │ education-class-    │
    │  frontend-admin  │  │  frontend-public │  │  frontend           │
    │ (Firebase auth)  │  │ (Firebase auth)  │  │ (anonymous_group_id)│
    │  → teachers use  │  │  → public users  │  │  → students         │
@@ -131,7 +131,7 @@ The seven-gate matrix from the design doc:
 
 | Field | Default | Notes |
 |---|---|---|
-| `ttl_days` | 30 | How long the code is valid. AIPLA typically sets shorter (per-lesson or per-week). |
+| `ttl_days` | 30 | How long the code is valid. The education fork typically sets shorter (per-lesson or per-week). |
 | `max_concurrent_sessions` | 100 | Per-day cap on joins. Limits blast radius if a code leaks. |
 
 ### Per-deployment (env vars / module constants)
@@ -197,11 +197,11 @@ group_auth: joined group=PHYS-7K2N uid=anon-PHYS7K2N-deadbeef session_n=3
 group_auth: revoked group=PHYS-7K2N by uid=teacher-uid
 ```
 
-For per-cohort research / analytics (AIPLA's case), pair this with sprint 2.14's tenant-ID span attribute — `tenant.group_id` lands on every OTel span emitted during the cohort's sessions, making BigQuery / Cloud Trace filtering trivial.
+For per-cohort research / analytics (the education fork's case), pair this with sprint 2.14's tenant-ID span attribute — `tenant.group_id` lands on every OTel span emitted during the cohort's sessions, making BigQuery / Cloud Trace filtering trivial.
 
 ### Persistence
 
-Groups + sessions are **in-memory** in v1. A backend restart loses all groups. For production deployments where this matters (most AIPLA-shaped use cases), back the state with Firestore — the design doc anticipates this:
+Groups + sessions are **in-memory** in v1. A backend restart loses all groups. For production deployments where this matters (most education-fork-shaped use cases), back the state with Firestore — the design doc anticipates this:
 
 - The `AnonymousGroupAuth` class is the single point of state mutation.
 - Forks subclass it (or rebind the module-level `_state`) to read/write Firestore instead of dicts.
@@ -243,4 +243,3 @@ Carried from the design doc:
 - [Sprint 2.11 design doc](../design/v6.2.0/anonymous-group-id-auth.md) — full threat model + axiom alignment.
 - [Sprint 2.12 budget-enforcement](../design/v6.2.0/budget-enforcement.md) — uses `User.group_id` from sprint 2.11 as the budget identity key.
 - [Sprint 2.14 tenant-id-span-attribute](../design/v6.2.0/tenant-id-span-attribute.md) — drops `tenant.group_id` on every OTel span so per-cohort research data lands cleanly.
-- [AIPLA ADR-001](https://www.sunholo.com/aipla/architecture.html#adr-001-student-identity-no-auth-anonymous-group-ids) — the originating request.

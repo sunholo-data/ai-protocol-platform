@@ -17,7 +17,7 @@ description: >
   tool-results-as-a2ui.md) or agent-skills authoring (skill-creator).
 license: Apache-2.0
 metadata:
-  author: Aitana platform (adapted from the AIPLA cphu-aipla-app fork)
+  author: Aitana platform (adapted from the education fork)
   version: "0.1.0"
   added: "2026-07-13"
 ---
@@ -27,7 +27,7 @@ metadata:
 > **Companion skills:** [`agent-protocols`](../agent-protocols/SKILL.md) for the
 > MCP / MCP Apps / A2UI spec disambiguation (read it before designing a surface);
 > this skill is the **how to ship one on this platform** guide. Adapted from the
-> downstream AIPLA fork's `mcp-app-artefact` skill, retargeted to platform's real
+> downstream education fork's `mcp-app-artefact` skill, retargeted to platform's real
 > components, paths, and the A2UI-first architecture.
 
 ## First question — do you even need an MCP-App iframe?
@@ -183,7 +183,7 @@ a value the host just pushed back out as a telemetry event.
 
 ## Visual design (platform is theme-aware — NOT light-only)
 
-Unlike the AIPLA fork (light-theme-only), platform artefacts are **theme-aware**:
+Unlike the education fork (light-theme-only), platform artefacts are **theme-aware**:
 define a semantic palette with `:root` (light) + `:root[data-theme="dark"]`
 overrides, and apply the theme from the `ui/initialize` `hostContext.theme` +
 `ui/update-theme` notifications. Copy the obligation artefact's `:root` block as

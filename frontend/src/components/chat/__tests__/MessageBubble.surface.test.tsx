@@ -99,6 +99,9 @@ describe("MessageBubble — surface routing (v0.9)", () => {
       "workspace",
       dashboardMessages,
       "tc-ws",
+      undefined,
+      undefined,
+      { turn: true },
     );
     expect(screen.queryByTestId("a2ui-renderer")).not.toBeInTheDocument();
   });
@@ -157,6 +160,9 @@ describe("MessageBubble — surface routing (v0.9)", () => {
       "workspace",
       [single],
       "tc-single",
+      undefined,
+      undefined,
+      { turn: true },
     );
   });
 
@@ -193,11 +199,17 @@ describe("MessageBubble — surface routing (v0.9)", () => {
       "workspace",
       dashboardMessages,
       "tc-ws",
+      undefined,
+      undefined,
+      { turn: true },
     );
     expect(appendMessagesMock).toHaveBeenCalledWith(
       "sidebar",
       dashboardMessages,
       "tc-sb",
+      undefined,
+      undefined,
+      { turn: true },
     );
     expect(appendMessagesMock).toHaveBeenCalledTimes(2);
     expect(screen.getAllByTestId("a2ui-renderer")).toHaveLength(1);
@@ -233,6 +245,9 @@ describe("MessageBubble — surface routing (v0.9)", () => {
       "workspace",
       dashboardMessages,
       "tc-suppress",
+      undefined,
+      undefined,
+      { turn: true },
     );
     // But no bubble chrome rendered — no skill-name label, no
     // timestamp, no avatar.
@@ -265,6 +280,9 @@ describe("MessageBubble — surface routing (v0.9)", () => {
       "workspace",
       dashboardMessages,
       "tc-mix",
+      undefined,
+      undefined,
+      { turn: true },
     );
     expect(container.textContent ?? "").toContain("test-skill");
     expect(container.textContent ?? "").toContain("Dashboard rendered");

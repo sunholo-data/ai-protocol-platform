@@ -1,6 +1,6 @@
 "use client";
 
-// The message layer (multi-language.md §3). Adapted from the AIPLA fork's
+// The message layer (multi-language.md §3). Adapted from the education fork's
 // 1.1.108 layer, without that fork's activity/researcher/bilingual rules.
 //
 // `next-intl` does the ICU work (interpolation, plurals, rich text); the locale
@@ -100,7 +100,7 @@ interface LocaleProviderProps {
 
 // `<html lang>` belongs to the DEEPEST provider that claims it. React runs
 // child effects before parent effects, so "last effect wins" would hand it back
-// to the root; claims are registered with their depth instead. (From AIPLA.)
+// to the root; claims are registered with their depth instead. (From the education fork.)
 const LangDepthContext = createContext(0);
 const htmlLangClaims = new Map<number, { depth: number; lang: Locale }>();
 let nextClaimId = 0;
@@ -114,7 +114,7 @@ function applyHtmlLang() {
 
 /**
  * Pin the locale for a subtree. Nestable: a fork wraps a screen whose content
- * has its own language (AIPLA's activity language) in one, with no template
+ * has its own language (the education fork's activity language) in one, with no template
  * change (design §9).
  */
 export function LocaleProvider({ locale, defaultLocale, syncHtmlLang = false, children }: LocaleProviderProps) {

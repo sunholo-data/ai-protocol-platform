@@ -55,11 +55,11 @@ export function AGUIProvider({
   // no extra GET /messages fires because consumers like
   // useSessionMessages keep their local state.
   //
-  // The AIPLA fork added an unmount gate "defensively" and burned a
+  // The education fork added an unmount gate "defensively" and burned a
   // sprint debugging mid-chat flicker on cross-region deploys (Cloud
   // Run europe-north1 → Vertex Agent Engine europe-west1, ~400ms blank
   // window per refresh). Fixed by `hadTokenOnceRef` + first-load-only
-  // gating in commit cphu-aipla-app@9eac9eb. Upstream Aitana never
+  // gating in that fork's commit 9eac9eb. Upstream Aitana never
   // had the gate; never had the bug. Don't introduce it.
   //
   // Why useMemo dep list excludes the token (G40 — template-auth-token-refresh.md):

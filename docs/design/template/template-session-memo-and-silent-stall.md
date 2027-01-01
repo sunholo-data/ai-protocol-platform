@@ -1,9 +1,9 @@
 # One session fetch per turn, and silence is a failure too
 
-**Status**: ✅ SHIPPED upstream 2026-09-22 (ported from the CPH Uni AIPLA fork, measured on its prod 2026-09-21)
+**Status**: ✅ SHIPPED upstream 2026-09-22 (ported from the education fork, measured on its prod 2026-09-21)
 **Priority**: P1 — every ADK + ag_ui_adk + Agent Engine deployment pays this on every turn
 **Scope**: `backend/adk/session_memo.py` (new) · `adk/session.py` (wrap at the factory seam) · `adk/agui.py` (open around the run, drain at the end) · `adk/model_errors.py` (`SilentStallError`, `MODEL_SILENT_STALL`) · `adk/resilient_llm.py` (first-token deadline on streamed calls)
-**Source**: AIPLA fork `docs/design/v6.1.0/implemented/ttft-optimization.md` § "Revisited on prod, 2026-09-21" — the ttft tracker's per-stage marks (M1 of that sprint) plus Cloud Trace on the same turns
+**Source**: education fork `docs/design/v6.1.0/implemented/ttft-optimization.md` § "Revisited on prod, 2026-09-21" — the ttft tracker's per-stage marks (M1 of that sprint) plus Cloud Trace on the same turns
 
 ## What was measured
 

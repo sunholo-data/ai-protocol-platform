@@ -1,4 +1,4 @@
-"""State double that honours ADK key-prefix scoping (AIPLA #37).
+"""State double that honours ADK key-prefix scoping (fork feedback #37).
 
 In ADK a state key's PREFIX sets its scope:
 

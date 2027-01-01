@@ -7,7 +7,7 @@ Public surface:
         override > env > default.
     `DEFAULT_VOICE` - the v6 platform default (Aitana, es-ES-Chirp3-HD-Aoede).
 
-Ported from AIPLA; lesson recording and classroom settings remain downstream.
+Ported from the education fork; lesson recording and classroom settings remain downstream.
 """
 
 from voice.base import STTProvider, TTSProvider, VoiceCapabilities

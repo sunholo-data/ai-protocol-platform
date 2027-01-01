@@ -1,4 +1,5 @@
-"""Library folders a GitHub source writes into (github-sources.md §4).
+"""Library folders a GitHub source writes into (github-sources.md §4), and the
+``Google Drive`` folder Drive copies mirror Drive in (google-drive-import.md).
 
 A GitHub source places each file by folder NAME: its folder prefix plus the
 file's directory (``docs/design/v1``). Renaming such a folder breaks that
@@ -14,9 +15,12 @@ from typing import Any
 import db.projects as projects_db
 from sources import store
 
+DRIVE_PREFIX = "Google Drive"
+
 
 def synced_prefixes(uid: str) -> list[dict[str, Any]]:
-    """The folder prefixes the user's GitHub sources write into, with their project."""
+    """The folder prefixes the user's GitHub sources write into, with their project,
+    plus ``Google Drive`` (``kind: "drive"``) once the user has imported from Drive."""
     out: list[dict[str, Any]] = []
     names: dict[str, str] = {}
     for src in store.list_user_sources(uid):
@@ -31,6 +35,7 @@ def synced_prefixes(uid: str) -> list[dict[str, Any]]:
             names[project_id] = str((project or {}).get("name") or "a project")
         out.append(
             {
+                "kind": "github",
                 "prefix": prefix,
                 "projectId": project_id,
                 "projectName": names[project_id],
@@ -38,7 +43,20 @@ def synced_prefixes(uid: str) -> list[dict[str, Any]]:
                 "sourceId": str(src.get("id") or ""),
             }
         )
+    if _has_drive_folder(uid):
+        out.append(
+            {"kind": "drive", "prefix": DRIVE_PREFIX, "projectId": "", "projectName": "", "repo": "", "sourceId": ""}
+        )
     return out
+
+
+def _has_drive_folder(uid: str) -> bool:
+    import db.folders as folders_db
+
+    wanted = DRIVE_PREFIX.casefold()
+    return any(
+        str(f.get("name") or "").strip().casefold().split("/")[0] == wanted for f in folders_db.list_folders(uid)
+    )
 
 
 def covering_source(prefixes: list[dict[str, Any]], folder_name: str) -> dict[str, Any] | None:

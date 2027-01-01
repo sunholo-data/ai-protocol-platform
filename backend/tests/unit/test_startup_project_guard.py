@@ -1,4 +1,4 @@
-"""Startup project guard must fail LOUD and not be brand-anchored (AIPLA #42).
+"""Startup project guard must fail LOUD and not be brand-anchored (fork feedback #42).
 
 The guard this replaces compared the resolved project against a hardcoded
 ``your-project-id`` prefix and only logged a warning. Two defects in one:
@@ -70,7 +70,7 @@ class TestSilentWhenCorrect:
 
     @pytest.mark.parametrize(
         "project",
-        ["acme-prod", "cphu-aipla-dev", "gde-ap-agent", "some-fork-123"],
+        ["acme-prod", "education-dev", "gde-ap-agent", "some-fork-123"],
     )
     def test_no_brand_prefix_is_required(self, monkeypatch, project):
         """A fork's project must not trip the guard just for not being ours."""

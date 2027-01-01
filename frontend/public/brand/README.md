@@ -32,7 +32,7 @@ env-driven — see `src/lib/branding.ts`.
 
 ## Already edited `globals.css` or `tailwind.config.ts`?
 
-Forks styled before 2026-10-01 (Aitana, AIPLA) edited those template files
+Forks styled before 2026-10-01 (Aitana, the education fork) edited those template files
 directly. On the merge that brings in the Sunholo default you will get
 conflicts there: take upstream's version and move your values into a theme file
 as above. Step by step: `UPGRADING.md` at the repo root.

@@ -18,6 +18,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 
 import { useAnonymousGroupAuth } from "@/contexts/AnonymousGroupAuthProvider";
 import { isAnonymousGroupAuthMode } from "@/lib/anonymousGroupAuth";
@@ -96,13 +97,16 @@ function GroupJoinForm() {
 
         {error && <ErrorBlock error={error} />}
 
-        <button
+        <Button
           type="submit"
-          disabled={!code.trim() || isJoining}
-          className="rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50"
+          variant="primary"
+          disabled={!code.trim()}
+          pending={isJoining}
+          pendingLabel="Joining…"
+          className="h-10 font-normal text-base"
         >
-          {isJoining ? "Joining…" : "Join"}
-        </button>
+          Join
+        </Button>
       </form>
 
       <footer className="text-xs text-muted-foreground">

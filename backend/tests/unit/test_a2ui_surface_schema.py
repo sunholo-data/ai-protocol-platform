@@ -152,14 +152,14 @@ async def test_run_async_with_modal_surface():
 async def test_run_async_with_fork_custom_surface_id():
     """Forks can name surfaces freely — the wrapper does not constrain
     the surface id beyond rejecting `patch` against `chat`."""
-    toolset = make_a2ui_toolset(default_surface="aipla:teacher-grid")
+    toolset = make_a2ui_toolset(default_surface="classroom:teacher-grid")
     tools = await toolset.get_tools(_readonly_ctx_enabled())
     tool = tools[0]
     result = await tool.run_async(
         args={"a2ui_json": _minimal_a2ui_json()},
         tool_context=_stub_tool_context(),
     )
-    assert result["surface_id"] == "aipla:teacher-grid"
+    assert result["surface_id"] == "classroom:teacher-grid"
 
 
 # === Validation at factory level ===

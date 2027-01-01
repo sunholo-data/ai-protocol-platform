@@ -644,7 +644,7 @@ async def test_a_request_that_needs_slightly_longer_than_the_deadline_answers_on
 
 
 # --- Activity progress: which model the turn is waiting on -------------------
-# A 2026-10-30 Severa turn spent ~6 minutes across 15 model calls with nothing in
+# A 2026-10-30 timesheet turn spent ~6 minutes across 15 model calls with nothing in
 # Activity to say so, and its log named the front door's model instead of the
 # transferred specialist's. These pin the progress signals that fix both.
 
@@ -948,3 +948,177 @@ async def test_signatures_are_never_added_for_other_providers_or_over_real_ones(
     real.contents[1].parts[0].thought_signature = b"gemini's own"
     assert rl.backfill_foreign_thought_signatures(real) is False
     assert real.contents[1].parts[0].thought_signature == b"gemini's own"
+
+
+# --- Gemini history → Claude member (2026-11-25) --------------------------------
+# A chat that ran on Gemini and was then switched to Claude (composer → Model →
+# Thorough / Opus) failed on EVERY turn: ADK's LiteLLM adapter turns each thought
+# part into an Anthropic `thinking` block, Gemini thought summaries carry no
+# signature, and Anthropic 400s ("messages.1.content.0.thinking.signature: Field
+# required"). Verified live: Gemini puts its signature on the NEXT part (answer
+# text / function call), never on the thought part itself.
+
+
+def _thought_part(text: str, signature: bytes | None = None) -> types.Part:
+    return types.Part(text=text, thought=True, thought_signature=signature)
+
+
+def _gemini_history() -> _Req:
+    return _Req(
+        [
+            _mc("user", [types.Part(text="improve my slides")]),
+            _mc(
+                "model",
+                [
+                    _thought_part("Gemini reasoning, unsigned"),
+                    types.Part(text="Here are suggestions.", thought_signature=b"gemini-sig"),
+                ],
+            ),
+            _mc("user", [types.Part(text="go deeper")]),
+        ]
+    )
+
+
+class _PartsRecording(_ScriptedLlm):
+    """Answers, and keeps the (thought, signed, text) shape of every part it was sent."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.seen: list[list[tuple[bool, bool, str | None]]] = []
+
+    async def generate_content_async(self, llm_request: Any, stream: bool = False):
+        self.seen = [
+            [(bool(p.thought), bool(p.thought_signature), p.text) for p in c.parts] for c in llm_request.contents
+        ]
+        async for item in super().generate_content_async(llm_request, stream):
+            yield item
+
+
+@pytest.mark.asyncio
+async def test_a_claude_member_never_receives_an_unsigned_thought(_clean_slate):
+    claude = _PartsRecording("anthropic/claude-opus-5-5", [[_text("deeper", partial=False)]], provider_hint="anthropic")
+    wrapper, _ = _wrap(claude)
+    req = _gemini_history()
+
+    out = [r async for r in wrapper.generate_content_async(llm_request=req, stream=False)]
+
+    assert [r.content.parts[0].text for r in out] == ["deeper"]
+    assert claude.seen == [
+        [(False, False, "improve my slides")],
+        [(False, True, "Here are suggestions.")],  # Gemini's answer survives
+        [(False, False, "go deeper")],
+    ]
+
+
+def test_claudes_own_signed_thinking_is_kept():
+    req = _Req([_mc("model", [_thought_part("Claude reasoning", b"claude-sig"), types.Part(text="answer")])])
+    assert rl.drop_unsigned_thoughts(req) is False
+    assert [p.text for p in req.contents[0].parts] == ["Claude reasoning", "answer"]
+
+
+def test_a_thoughts_only_turn_is_removed_not_sent_empty():
+    req = _Req([_mc("user", [types.Part(text="q")]), _mc("model", [_thought_part("only thinking")])])
+    assert rl.drop_unsigned_thoughts(req) is True
+    assert [c.role for c in req.contents] == ["user"]
+
+
+@pytest.mark.asyncio
+async def test_a_gemini_member_keeps_its_own_thoughts(_clean_slate):
+    gemini = _PartsRecording("gemini-3.8-flash", [[_text("ok", partial=False)]], provider_hint="gemini")
+    wrapper, _ = _wrap(gemini)
+    [r async for r in wrapper.generate_content_async(llm_request=_gemini_history(), stream=False)]
+    assert gemini.seen[1][0] == (True, False, "Gemini reasoning, unsigned")
+
+
+def test_claude_detection_covers_platform_routes():
+    class _M:
+        def __init__(self, model: str) -> None:
+            self.model = model
+
+    assert rl.is_claude_member("anthropic", _M("claude-opus-5-5"))
+    assert rl.is_claude_member("vertex_ai", _M("vertex_ai/claude-sonnet-5-5"))
+    assert not rl.is_claude_member("vertex_ai", _M("vertex_ai/gemini-3.8-flash"))
+    assert not rl.is_claude_member("openai", _M("openai/gpt-6-1"))
+
+
+@pytest.mark.asyncio
+async def test_the_adk_adapter_is_why_this_exists():
+    """Pins the upstream behaviour the fix works around, against the REAL adapter:
+    an unsigned thought becomes a signature-less Anthropic thinking block, and
+    after `drop_unsigned_thoughts` none is left. If ADK starts dropping these
+    itself, the first assert fails and the workaround can go."""
+    from google.adk.models.lite_llm import _content_to_message_param
+
+    async def thinking_blocks(content: types.Content) -> list[dict]:
+        msg = await _content_to_message_param(content, provider="anthropic", model="anthropic/claude-opus-5-5")
+        blocks = msg.get("content") if isinstance(msg, dict) else None
+        return [b for b in blocks or [] if isinstance(b, dict) and b.get("type") == "thinking"]
+
+    req = _gemini_history()
+    gemini_turn = req.contents[1]
+    assert [b for b in await thinking_blocks(gemini_turn) if "signature" not in b], (
+        "ADK no longer emits unsigned blocks"
+    )
+
+    rl.drop_unsigned_thoughts(req)
+    assert await thinking_blocks(req.contents[1]) == []
+
+
+# --- Claude history → Gemini member (2026-11-25) --------------------------------
+# The mirror bug, found by a 10x4-turn pass-rate run on dev after the fix above:
+# Auto -> Thorough -> Auto failed on the THIRD turn, 10/10, with Gemini's
+# "400 Invalid thought signature". Claude's thinking is stored as a thought part
+# WITH Claude's signature, and Gemini validates every signature it is sent.
+# Shapes below are the ones stored on dev (streamed):
+#   gemini-3.8-flash: [thought, text, text+SIG]   claude-opus-5-5: [thought+SIG, text]
+
+
+def _mixed_history() -> _Req:
+    return _Req(
+        [
+            _mc("user", [types.Part(text="what is a PPA?")]),
+            _mc(
+                "model",
+                [
+                    _thought_part("Gemini reasoning"),
+                    types.Part(text="A long-term power contract."),
+                    types.Part(text="", thought_signature=b"gemini-sig"),
+                ],
+            ),
+            _mc("user", [types.Part(text="two price structures?")]),
+            _mc("model", [_thought_part("Claude reasoning", b"claude-sig"), types.Part(text="Fixed and indexed.")]),
+            _mc("user", [types.Part(text="which suits solar?")]),
+        ]
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_gemini_member_never_receives_claudes_signed_thinking(_clean_slate):
+    gemini = _PartsRecording("gemini-3.8-flash", [[_text("pay-as-produced", partial=False)]], provider_hint="gemini")
+    wrapper, _ = _wrap(gemini)
+
+    out = [r async for r in wrapper.generate_content_async(llm_request=_mixed_history(), stream=False)]
+
+    assert [r.content.parts[0].text for r in out] == ["pay-as-produced"]
+    assert gemini.seen[1] == [
+        (True, False, "Gemini reasoning"),  # its own thought: kept
+        (False, False, "A long-term power contract."),
+        (False, True, ""),  # its own signature, on a non-thought part: kept
+    ]
+    assert gemini.seen[3] == [(False, False, "Fixed and indexed.")]  # Claude's answer kept, its thinking not
+
+
+@pytest.mark.asyncio
+async def test_each_provider_gets_a_history_it_accepts_across_repeated_switches(_clean_slate):
+    """Auto -> Thorough -> Auto -> Thorough: no member is ever sent a thought it
+    would reject — Claude no unsigned one, Gemini no signed one."""
+    claude = _PartsRecording("anthropic/claude-opus-5-5", [[_text("c", partial=False)]], provider_hint="anthropic")
+    gemini = _PartsRecording("gemini-3.8-flash", [[_text("g", partial=False)]], provider_hint="gemini")
+    for member, bad in ((claude, (True, False)), (gemini, (True, True))):
+        wrapper, _ = _wrap(member)
+        [r async for r in wrapper.generate_content_async(llm_request=_mixed_history(), stream=False)]
+        sent = [shape[:2] for content in member.seen for shape in content]
+        assert bad not in sent, (member.model, member.seen)
+    # And what each provider legitimately signed survives for it.
+    assert (True, True) in [s[:2] for c in claude.seen for s in c]
+    assert (True, False) in [s[:2] for c in gemini.seen for s in c]

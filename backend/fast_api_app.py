@@ -281,6 +281,15 @@ app.router.routes.insert(
 _ADK_NATIVE_PREFIXES = ("/apps/", "/debug/", "/builder/", "/dev-ui", "/dev/", "/agent-identity/")
 _ADK_NATIVE_EXACT = frozenset({"/list-apps", "/run", "/run_sse", "/run_live", "/config/telemetry"})
 
+# FastAPI's own route list and docs pages. Harmless locally, where they are the
+# documented way to find an endpoint; on Cloud Run they hand a stranger a map of
+# every route, so there they need an admin login like the ADK routes.
+_API_DOCS_EXACT = frozenset({"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"})
+
+
+def _is_admin_only_api_docs(path: str) -> bool:
+    return bool(os.getenv("K_SERVICE")) and path in _API_DOCS_EXACT
+
 
 def _is_adk_native_path(path: str) -> bool:
     """True for a route ADK registered, which therefore has no auth of its own.
@@ -301,7 +310,7 @@ async def _require_admin_for_adk_native_routes(request, call_next):  # type: ign
     from fastapi import HTTPException
     from fastapi.responses import JSONResponse
 
-    if not _is_adk_native_path(request.url.path):
+    if not (_is_adk_native_path(request.url.path) or _is_admin_only_api_docs(request.url.path)):
         return await call_next(request)
 
     from admin.scope import resolve_admin_scope

@@ -31,6 +31,7 @@ from google.adk.tools import ToolContext
 from tools.document_identity import identity_mismatch
 from tools.documents.ailang_parse import parse_gcs_file
 from tools.documents.context import build_document_context, resolve_caller_uid
+from tools.documents.source_access import source_access_error
 from tools.resilient_genai import generate_content_resilient
 from tools.schemas.ppa_clauses import PpaClauses
 
@@ -328,6 +329,11 @@ async def extract_ppa_clauses(
     if doc_id is not None:
         doc_id = normalize_doc_id(doc_id)
 
+    # Before the cache read below: a cached extraction is still the document's content.
+    access_error = await asyncio.to_thread(source_access_error, doc_id=doc_id, gs_url=gs_url, tool_context=tool_context)
+    if access_error:
+        return json.dumps({"error": access_error, "doc_id": doc_id or gs_url})
+
     identity = doc_id or gs_url
     # Variant-aware cache key: a subset / per-call-cap run reads AND writes
     # its OWN entry, never the full-extraction one (see cache_variant_suffix).
@@ -339,8 +345,8 @@ async def extract_ppa_clauses(
     # WITHOUT re-running the LLM. We already WRITE this key below (~line 264) and
     # compare_ppa_contracts already READS it — this just gives extract the read
     # side of a cache it owns, so a follow-up turn doesn't re-pay the extraction
-    # LLM. Same app-scoped trust model compare uses; keyed by doc_id, which is
-    # what gates access upstream. Falls through on a parse failure so a stale
+    # LLM. App-scoped state is shared by every user, so the access check above is
+    # what keeps this safe. Falls through on a parse failure so a stale
     # entry (e.g. a post-deploy schema bump) self-heals into a fresh extraction.
     if tool_context is not None and identity:
         cached = tool_context.state.get(cache_key)

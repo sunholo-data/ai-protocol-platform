@@ -210,3 +210,24 @@ def test_every_adk_route_in_the_live_schema_is_covered() -> None:
         "these routes are neither ours nor guarded — if ADK added them, extend "
         f"_ADK_NATIVE_PREFIXES/_ADK_NATIVE_EXACT: {sorted(escaped)}"
     )
+
+
+_API_DOCS = ["/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"]
+
+
+@pytest.mark.parametrize("path", _API_DOCS)
+def test_api_docs_need_an_admin_on_cloud_run(path: str, monkeypatch) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    monkeypatch.setenv("K_SERVICE", "example-service")
+    client = TestClient(app)
+    assert client.get(path).status_code == 401
+    with patch("auth.get_current_user", AsyncMock(return_value=_PLAIN_USER)):
+        assert client.get(path).status_code == 403
+    with patch("auth.get_current_user", AsyncMock(return_value=_ADMIN)):
+        assert client.get(path).status_code == 200
+
+
+def test_api_docs_stay_open_locally(monkeypatch) -> None:
+    monkeypatch.delenv("K_SERVICE", raising=False)
+    assert TestClient(app).get("/openapi.json").status_code == 200

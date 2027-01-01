@@ -29,6 +29,14 @@ from tools.schemas.ppa_clauses import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _caller_may_read_everything(monkeypatch):
+    """These cases are about comparing; who may read a document is
+    covered, unpatched, in test_document_source_access.py."""
+    monkeypatch.setattr("tools.compare_ppa_contracts.source_access_error", lambda **_kw: None)
+    monkeypatch.setattr("tools.extract_ppa_clauses.source_access_error", lambda **_kw: None)
+
+
 def _make_ctx(state: dict | None = None):
     ctx = MagicMock()
     ctx.state = state if state is not None else {}

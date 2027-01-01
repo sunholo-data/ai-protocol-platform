@@ -52,6 +52,7 @@ from adk.elicitation import next_elicit_seq, read_submitted_values
 from tools.document_identity import identity_mismatch, resolve_filename
 from tools.documents.ailang_parse import parse_gcs_file
 from tools.documents.context import build_document_context, resolve_caller_uid
+from tools.documents.source_access import source_access_error
 from tools.extract_ppa_clauses import extract_ppa_clauses, normalize_doc_id
 from tools.resilient_genai import generate_content_resilient
 from tools.schemas.ppa_clauses import PpaClauses
@@ -428,6 +429,12 @@ async def map_ppa_obligations(
     if doc_id is not None:
         doc_id = normalize_doc_id(doc_id)
     identity = doc_id or gs_url
+
+    # First of all: the result caches are shared by every user, and the name
+    # check below can return a filename.
+    access_error = await asyncio.to_thread(source_access_error, doc_id=doc_id, gs_url=gs_url, tool_context=tool_context)
+    if access_error:
+        return json.dumps({"error": access_error, "doc_id": identity})
 
     # Before any cache read or LLM spend: confirm this is the document the USER
     # named. Ahead of the cache deliberately — the cache is keyed on the id alone,

@@ -441,7 +441,7 @@ def _billing_report_factory(_config: dict) -> FunctionTool:
     return FunctionTool(billing_report)
 
 
-async def list_bucket_documents(bucket_uri: str, prefix: str = "") -> list[dict]:
+async def list_bucket_documents(bucket_uri: str, prefix: str = "", tool_context: ToolContext = None) -> list[dict]:
     """List PPA contracts (or any documents) in a GCS bucket the agent can read.
 
     Use this BEFORE extract_ppa_clauses or compare_ppa_contracts when the
@@ -463,11 +463,19 @@ async def list_bucket_documents(bucket_uri: str, prefix: str = "") -> list[dict]
         use a more specific prefix if you need to narrow further.
         Empty list when the SA cannot read the bucket or the bucket
         doesn't exist (logged WARNING; agent should ask the user for
-        a different bucket).
+        a different bucket). A single {"error": ...} entry when the user
+        may not read that bucket.
     """
+    from tools.documents.source_access import gs_url_access_error, readable_object_names
     from tools.org_documents import list_documents_in_bucket
 
-    return await list_documents_in_bucket(bucket_uri, prefix=prefix)
+    access_error = await asyncio.to_thread(gs_url_access_error, bucket_uri, tool_context)
+    if access_error:
+        return [{"error": access_error}]
+    entries = await list_documents_in_bucket(bucket_uri, prefix=prefix)
+    # Judge the names that came back, not the prefix asked for: "conf" also lists "config/".
+    readable = await asyncio.to_thread(readable_object_names, [e["name"] for e in entries], tool_context)
+    return [e for e in entries if e["name"] in readable]
 
 
 def _generate_document_factory(_config: dict) -> FunctionTool:

@@ -15,6 +15,15 @@ import pytest
 from tools.extract_ppa_clauses import clause_cache_key
 
 
+@pytest.fixture(autouse=True)
+def _caller_may_read_everything(monkeypatch):
+    """These cases are about document names; who may read a document is
+    covered, unpatched, in test_document_source_access.py."""
+    monkeypatch.setattr("tools.compare_ppa_contracts.source_access_error", lambda **_kw: None)
+    monkeypatch.setattr("tools.extract_ppa_clauses.source_access_error", lambda **_kw: None)
+    monkeypatch.setattr("tools.map_ppa_obligations.source_access_error", lambda **_kw: None)
+
+
 @pytest.mark.asyncio
 async def test_extract_refuses_the_wrong_document(monkeypatch):
     """The live 2026-08-09 case, at the tool boundary."""

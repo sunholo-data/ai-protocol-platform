@@ -46,7 +46,7 @@ def test_ordinary_json_is_untouched():
 
 
 def test_plain_prose_untouched():
-    text = "The Google LEAP PPA is a 137-page agreement. I extracted the clauses."
+    text = "The Example Long-form PPA is a 137-page agreement. I extracted the clauses."
     assert strip_authored_a2ui(text) == (text, False)
 
 

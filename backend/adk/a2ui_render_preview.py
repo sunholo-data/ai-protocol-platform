@@ -20,6 +20,7 @@ import json
 import sys
 from typing import Any
 
+from adk import a2ui_billing_render as _a2ui_billing_render  # noqa: F401
 from adk import a2ui_elicitation_render as _a2ui_elicitation_render  # noqa: F401
 
 # Import registers the PPA mappings as a side effect (same as the app's

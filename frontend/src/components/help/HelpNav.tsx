@@ -44,7 +44,7 @@ export function HelpNav({ pages, titles }: Props) {
         <div className="sticky top-6 space-y-1">
           <Link
             href="/help"
-            className="block px-2 pb-2 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground"
+            className="block px-2 pb-2 font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground"
           >
             User guide
           </Link>

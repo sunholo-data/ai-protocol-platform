@@ -137,9 +137,9 @@ describe("ProjectsSection — dropping a document ADDS it", () => {
   it("says Adding…, then Added to X — as a copy, not a move", async () => {
     let resolve!: (r: Response) => void;
     const row = await renderWithIberia(() => new Promise<Response>((r) => (resolve = r)));
-    const dt = drop(row, { id: "d1", folderId: "f1", filename: "EDP.pdf" });
+    const dt = drop(row, { id: "d1", folderId: "f1", filename: "Orion.pdf" });
     expect(dt.dropEffect).toBe("copy");
-    expect(await screen.findByText("Adding EDP.pdf…")).toBeInTheDocument();
+    expect(await screen.findByText("Adding Orion.pdf…")).toBeInTheDocument();
     await act(async () => resolve(res(200, { added: ["d1"], already: [], failed: [] })));
     expect(await screen.findByText("Added to Iberia portfolio review")).toBeInTheDocument();
     const post = mockFetch.mock.calls.find(([, init]) => init?.method === "POST");
@@ -148,7 +148,7 @@ describe("ProjectsSection — dropping a document ADDS it", () => {
 
   it("says Already in X rather than nothing", async () => {
     const row = await renderWithIberia(() => res(200, { added: [], already: ["d1"], failed: [] }));
-    drop(row, { id: "d1", filename: "EDP.pdf" });
+    drop(row, { id: "d1", filename: "Orion.pdf" });
     expect(await screen.findByText("Already in Iberia portfolio review")).toBeInTheDocument();
   });
 
@@ -158,7 +158,7 @@ describe("ProjectsSection — dropping a document ADDS it", () => {
       calls += 1;
       return calls === 1 ? res(500) : res(200, { added: ["d1"], already: [], failed: [] });
     });
-    drop(row, { id: "d1", filename: "EDP.pdf" });
+    drop(row, { id: "d1", filename: "Orion.pdf" });
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Couldn't add to the project (HTTP 500).");
     await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));

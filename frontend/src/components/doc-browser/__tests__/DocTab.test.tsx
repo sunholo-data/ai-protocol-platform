@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { DocTab, type DocTabData } from "../DocTab";
 
 const tab: DocTabData = { id: "doc1", filename: "report.docx", format: "docx", included: true };
@@ -14,7 +15,17 @@ function renderTab(overrides: Partial<Parameters<typeof DocTab>[0]> = {}) {
     onToggleInclude: vi.fn(),
     ...overrides,
   };
-  return { ...render(<DocTab {...props} />), props };
+  // A Radix tab needs its tab list around it, as DocTabsBar provides.
+  return {
+    ...render(
+      <TabsPrimitive.Root value={props.isActive ? props.tab.id : ""} onValueChange={props.onSelect}>
+        <TabsPrimitive.List>
+          <DocTab {...props} />
+        </TabsPrimitive.List>
+      </TabsPrimitive.Root>,
+    ),
+    props,
+  };
 }
 
 describe("DocTab", () => {
@@ -25,8 +36,8 @@ describe("DocTab", () => {
   });
 
   it("applies active styling when isActive", () => {
-    const { container } = renderTab({ isActive: true });
-    const el = container.firstChild as HTMLElement;
+    renderTab({ isActive: true });
+    const el = screen.getByRole("tab").closest("div.group") as HTMLElement;
     expect(el.className).toContain("border-primary");
   });
 

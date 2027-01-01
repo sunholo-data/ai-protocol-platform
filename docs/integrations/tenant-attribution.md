@@ -3,7 +3,7 @@
 **Sprint reference:** [v6.2.0 sprint 2.14 design doc](../design/v6.2.0/implemented/tenant-id-span-attribute.md)
 **For:** Forks running the platform in multi-tenant contexts where Cloud Trace needs to be queryable by tenant identity (cohort, organization, customer, team).
 
-This is the simplest of the four AIPLA template-extensions to adopt — the platform's defaults give you `tenant.uid`, `tenant.auth_mode`, optional `tenant.group_id`, and optional `tenant.uid_hash` on every span out of the box. Forks plug `register_tenant_enricher` to add their own attributes (e.g. AIPLA's `tenant.class_id`).
+This is the simplest of the four education-fork template-extensions to adopt — the platform's defaults give you `tenant.uid`, `tenant.auth_mode`, optional `tenant.group_id`, and optional `tenant.uid_hash` on every span out of the box. Forks plug `register_tenant_enricher` to add their own attributes (e.g. The education fork's `tenant.class_id`).
 
 ---
 
@@ -28,7 +28,7 @@ To add fork-specific attributes:
 from observability.tenant_context import register_tenant_enricher
 
 def class_id_enricher(user):
-    """AIPLA-style: resolve class_id from the group_id via Firestore."""
+    """education-fork-style: resolve class_id from the group_id via Firestore."""
     if not user.group_id:
         return {}
     class_id = lookup_class_for_group(user.group_id)  # your fork's logic
@@ -101,12 +101,12 @@ The implementation reads `User` fields **explicitly** (no reflection over `__dic
 
 ---
 
-## AIPLA reference enricher
+## education-fork reference enricher
 
-AIPLA's specific shape is fork-side; here's the sketch:
+The education fork's specific shape is fork-side; here's the sketch:
 
 ```python
-# AIPLA fork — backend/aipla/tenant_enrichers.py
+# education fork — backend/education/tenant_enrichers.py
 import logging
 from observability.tenant_context import register_tenant_enricher
 from auth.firebase_auth import User
@@ -142,7 +142,7 @@ register_tenant_enricher(class_id_enricher)
 
 ## Cloud Trace query examples
 
-With the four shipping defaults + AIPLA's `tenant.class_id` enricher, the following Cloud Trace queries become trivial:
+With the four shipping defaults + the education fork's `tenant.class_id` enricher, the following Cloud Trace queries become trivial:
 
 ```
 # All LLM calls for one cohort over the past 24h
@@ -169,7 +169,7 @@ tenant.group_id = "PHYS-7K2N" AND (
 
 ## Integration with sprints 2.11 / 2.12 / 2.13
 
-The four AIPLA template-extensions share the same tenant identity:
+The four education-fork template-extensions share the same tenant identity:
 
 | Mechanism | Identity key | Where it surfaces |
 |---|---|---|
@@ -192,7 +192,7 @@ Each unique `tenant.group_id` adds a label dimension. The cost story differs by 
 | **Prometheus-style exporters** | Would explode. Each unique label combination is a separate time-series; thousands of group_ids × dozens of metrics = millions of series. NOT recommended for tenant attribution. |
 | **Pre-aggregated counters** | Use a small bucket of tenant tiers (`tenant.tier = "free" | "pro" | "enterprise"`) rather than per-cohort group_ids if you must export to Prometheus. |
 
-For AIPLA's classroom shape — hundreds of cohorts × dozens of spans per request — Cloud Trace is the right home.
+For the education fork's classroom shape — hundreds of cohorts × dozens of spans per request — Cloud Trace is the right home.
 
 ---
 
@@ -245,9 +245,9 @@ The platform's own test suite is the canonical smoke. See [.dev-logs/tenant-span
 
 ---
 
-## AIPLA template-extension sequence — sprint 2.14 closes the loop
+## education-fork template-extension sequence — sprint 2.14 closes the loop
 
-This is the fourth and final AIPLA-derived sprint. After shipping, the four template-extensions are complete:
+This is the fourth and final education-fork-derived sprint. After shipping, the four template-extensions are complete:
 
 - 2.11 ✅ anonymous-group-id-auth (mints `group_id`)
 - 2.12 ✅ budget-enforcement (keys consultations on `identity_value`)
@@ -264,4 +264,3 @@ The same tenant identity threads through all four — a single Cloud Trace query
 - [Sprint 2.11 anonymous-group-id-auth howto](anonymous-group-id-auth.md) — provides the `group_id` identity that lands as `tenant.group_id`.
 - [Sprint 2.12 budget-enforcement howto](budget-enforcement.md) — consumes the same identity for budget consultations; correlates with span attribution via shared `group_id`.
 - [Sprint 2.13 artefact-review-hooks howto](artefact-review-hooks.md) — third sibling sprint; audit logs share the `tenant.group_id` attribution.
-- [AIPLA ADR-005](https://www.sunholo.com/aipla/architecture.html#adr-005-chat-log-storage) — the request that surfaced this.

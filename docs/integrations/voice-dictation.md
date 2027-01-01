@@ -75,13 +75,13 @@ without recording audio or transcript contents.
 
 ## Port provenance
 
-Ported from AIPLA's `cphu-aipla-app` voice implementation at `16f66286`:
+Ported from the education fork's voice implementation at `16f66286`:
 `VoiceComposerControls`, `audioCapture`, `pcm-capture-worklet`,
 `RecordingLevelMeter`, the transcription provider/route, and auto-read controls.
 The generic port adds pending-permission cleanup, shared preference updates,
 server-confirmed reply completion, bounded uploads and the platform resilience
 layer. Classroom access rules, retained lesson recordings, research transcripts,
-class/persona management and teaching prompts remain downstream in AIPLA.
+class/persona management and teaching prompts remain downstream in the education fork.
 
 Repo routing: shared code belongs in `platform-source`, is eligible for the
 public template export, and reaches downstream deployments through upstream

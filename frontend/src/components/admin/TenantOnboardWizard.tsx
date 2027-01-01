@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { fetchWithAuth } from "@/lib/apiClient";
+import { Button } from "@/components/ui/button";
 import {
   BadRefNotice,
   ClientConfig,
@@ -201,13 +202,15 @@ export function TenantOnboardWizard({
       </div>
 
       <div className="mt-4 flex items-center gap-2">
-        <button
-          className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-60"
+        <Button
+          variant="primary"
+          className="h-8 px-3 font-normal"
           onClick={() => void submit()}
-          disabled={submitting}
+          pending={submitting}
+          pendingLabel="Onboarding…"
         >
-          {submitting ? "Onboarding…" : "Onboard tenant"}
-        </button>
+          Onboard tenant
+        </Button>
         <button className="rounded-md border px-3 py-1.5 text-sm" onClick={onCancel}>
           Cancel
         </button>

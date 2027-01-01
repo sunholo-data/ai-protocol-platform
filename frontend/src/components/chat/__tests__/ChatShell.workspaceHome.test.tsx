@@ -25,7 +25,7 @@
 // Home survives and the result gets its own tab. The live half is the manual
 // gate in docs/design/v6.23.0/workspace-home-persistence.md.
 
-import { render, screen, act, waitFor } from "@testing-library/react";
+import { render, screen, act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { UseSkillAgentReturn } from "@/hooks/useSkillAgent";
 
@@ -260,9 +260,8 @@ describe("ChatShell — the workbench's tabs are the results (B6 kept)", () => {
     expect(result.getAttribute("aria-selected")).toBe("true");
 
     const start = screen.getByRole("tab", { name: /Start/i });
-    act(() => {
-      start.click();
-    });
+    // Radix tabs select on mouse-down (or keyboard), like a person pressing it.
+    fireEvent.mouseDown(start, { button: 0 });
     await waitFor(() => expect(start.getAttribute("aria-selected")).toBe("true"));
 
     emitSurface(pricesEnvelope);
@@ -279,9 +278,8 @@ describe("ChatShell — the workbench's tabs are the results (B6 kept)", () => {
     await screen.findByRole("tab", { name: /DE_LU prices/i });
 
     const start = screen.getByRole("tab", { name: /Start/i });
-    act(() => {
-      start.click();
-    });
+    // Radix tabs select on mouse-down (or keyboard), like a person pressing it.
+    fireEvent.mouseDown(start, { button: 0 });
     await waitFor(() => expect(start.getAttribute("aria-selected")).toBe("true"));
 
     emitSurface({

@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useState } from "react";
+import { useConfirm } from "@/components/ui/confirm";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { notifyDocumentsChanged } from "@/lib/documentEvents";
 import { FLOATING_SURFACE } from "@/lib/surfaces";
@@ -30,7 +31,9 @@ export const DOC_DRAG_TYPE = "application/x-aitana-doc";
 export interface DraggedDoc {
   id: string;
   folderId?: string;
-  /** For feedback only ("Added EDP.pdf to …") — never used as an id. */
+  /** It was saved to Drive: a drop into the Google Drive mirror offers to move that file too. */
+  savedToDrive?: boolean;
+  /** For feedback only ("Added Orion.pdf to …") — never used as an id. */
   filename?: string;
 }
 
@@ -40,12 +43,13 @@ export function readDragDoc(dt: DataTransfer | null): DraggedDoc | null {
   const raw = dt?.getData(DOC_DRAG_TYPE);
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as { id?: unknown; folderId?: unknown; filename?: unknown };
+    const parsed = JSON.parse(raw) as { id?: unknown; folderId?: unknown; filename?: unknown; savedToDrive?: unknown };
     if (typeof parsed.id !== "string" || !parsed.id) return null;
     return {
       id: parsed.id,
       folderId: typeof parsed.folderId === "string" ? parsed.folderId : undefined,
       filename: typeof parsed.filename === "string" && parsed.filename ? parsed.filename : undefined,
+      ...(parsed.savedToDrive === true ? { savedToDrive: true } : {}),
     };
   } catch {
     return null;
@@ -108,11 +112,33 @@ export function moveDocument(docId: string, folderId: string, replace = false): 
   );
 }
 
-export type RenameResult = { ok: true; name: string } | { ok: false; message: string; code?: string };
+/** What renaming did to the document's saved Drive file (only when it has one). */
+export interface DriveRenameOutcome {
+  status: "renamed" | "waiting" | "failed";
+  message: string;
+  approveUrl?: string;
+}
+
+export type RenameResult =
+  | { ok: true; name: string; driveRename?: DriveRenameOutcome }
+  | { ok: false; message: string; code?: string };
+
+function readDriveRename(raw: unknown): DriveRenameOutcome | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as { status?: unknown; message?: unknown; approveUrl?: unknown };
+  const status = r.status === "renamed" || r.status === "waiting" ? r.status : "failed";
+  return {
+    status,
+    message: typeof r.message === "string" ? r.message : "",
+    approveUrl: typeof r.approveUrl === "string" && /^https?:\/\//.test(r.approveUrl) ? r.approveUrl : undefined,
+  };
+}
 
 /**
  * Rename a document (its display name). The server keeps the extension: a name
  * typed without it gets it appended, so the name to show is the one it returns.
+ * A document saved to Drive renames its Drive file too: `driveRename` says how
+ * that went (google-drive-import.md, decision 8).
  */
 export async function renameDocument(docId: string, filename: string): Promise<RenameResult> {
   const fallback = "Couldn't rename the document";
@@ -127,49 +153,54 @@ export async function renameDocument(docId: string, filename: string): Promise<R
     return { ok: false, message: `${fallback} (network error).` };
   }
   if (!res.ok) return { ok: false, ...(await readError(res, fallback)) };
-  const body = (await res.json().catch(() => null)) as { originalFilename?: unknown } | null;
+  const body = (await res.json().catch(() => null)) as { originalFilename?: unknown; driveRename?: unknown } | null;
   notifyDocumentsChanged();
-  return { ok: true, name: typeof body?.originalFilename === "string" && body.originalFilename ? body.originalFilename : filename };
-}
-
-interface MoveConflict {
-  docId: string;
-  folderId: string;
-  message: string;
+  const name = typeof body?.originalFilename === "string" && body.originalFilename ? body.originalFilename : filename;
+  const driveRename = readDriveRename(body?.driveRename);
+  return driveRename ? { ok: true, name, driveRename } : { ok: true, name };
 }
 
 /**
  * Move flow shared by the "Move to…" menu and drag-and-drop: pending state,
- * a visible error, and the FILENAME_EXISTS confirm (Replace retries with
- * `replace: true`; Cancel does nothing). There is deliberately no "keep both".
+ * a visible error, and the FILENAME_EXISTS confirm in the app's dialog
+ * (Replace retries with `replace: true`; Cancel does nothing). There is
+ * deliberately no "keep both".
  */
 export function useMoveDocument() {
+  const confirm = useConfirm();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<MoveConflict | null>(null);
 
-  const run = useCallback(async (docId: string, folderId: string, replace: boolean) => {
+  const attempt = useCallback(async (docId: string, folderId: string, replace: boolean) => {
     setPending(true);
     setError(null);
-    setConflict(null);
     const result = await moveDocument(docId, folderId, replace);
     setPending(false);
-    if (result.ok) return;
-    if (result.code === "FILENAME_EXISTS" && !replace) {
-      setConflict({ docId, folderId, message: result.message });
-    } else {
-      setError(result.message);
-    }
+    return result;
   }, []);
 
-  const move = useCallback((docId: string, folderId: string) => run(docId, folderId, false), [run]);
-  const confirmReplace = useCallback(() => {
-    if (conflict) void run(conflict.docId, conflict.folderId, true);
-  }, [conflict, run]);
-  const cancel = useCallback(() => setConflict(null), []);
+  /** Resolves true once the server has moved it. */
+  const move = useCallback(
+    async (docId: string, folderId: string): Promise<boolean> => {
+      let result = await attempt(docId, folderId, false);
+      if (!result.ok && result.code === "FILENAME_EXISTS") {
+        const replace = await confirm({
+          title: "Replace document?",
+          description: result.message,
+          confirmLabel: "Replace",
+          destructive: true,
+        });
+        if (!replace) return false;
+        result = await attempt(docId, folderId, true);
+      }
+      if (!result.ok) setError(result.message);
+      return result.ok;
+    },
+    [attempt, confirm],
+  );
   const dismissError = useCallback(() => setError(null), []);
 
-  return { move, pending, error, conflict, confirmReplace, cancel, dismissError };
+  return { move, pending, error, dismissError };
 }
 
 /** "Make searchable": a private knowledge base fed by this folder, back-filled

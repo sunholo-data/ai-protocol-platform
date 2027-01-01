@@ -41,17 +41,10 @@ export function ToolCallChip({ toolCall }: ToolCallChipProps) {
     <Tooltip.Provider delayDuration={300} skipDelayDuration={100}>
       <Tooltip.Root open={open} onOpenChange={setOpen}>
         <Tooltip.Trigger asChild>
-          <div
-            tabIndex={0}
-            role="button"
+          <button
+            type="button"
             aria-label={`${fullLabel}: ${STATUS_LABEL[toolCall.status]}`}
             onClick={() => setOpen(true)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setOpen(true);
-              }
-            }}
             data-testid="tool-call-chip"
             data-tool-name={toolCall.name}
             title={toolCall.name}
@@ -61,7 +54,7 @@ export function ToolCallChip({ toolCall }: ToolCallChipProps) {
             {toolCall.status === "success" && <CheckIcon />}
             {toolCall.status === "error" && <ErrorIcon />}
             <span>{label}</span>
-          </div>
+          </button>
         </Tooltip.Trigger>
         <Tooltip.Portal>
           <Tooltip.Content

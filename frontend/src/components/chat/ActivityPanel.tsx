@@ -26,6 +26,7 @@ import { A2UISurfaceMount } from "@/components/protocols/A2UISurfaceMount";
 import { useSurfaceState } from "@/providers/SurfaceRegistry";
 import { ArrowIcon, StatusDot, WrenchIcon } from "@/components/activity/bits";
 import { ToolCallDetails, hasToolDetail } from "@/components/activity/ToolCallDetails";
+import { GoogleUsage } from "@/components/chat/GoogleUsage";
 import { absoluteTime, activityTime, useNow } from "@/components/activity/format";
 import { useToolLabels } from "@/hooks/useToolLabels";
 import { useFormat } from "@/i18n";
@@ -223,6 +224,9 @@ function ContextRow({ context }: { context: ActivityContext }) {
             ) : null}
           </span>
         )}
+        <span className="ml-auto">
+          <GoogleUsage />
+        </span>
       </div>
     </div>
   );

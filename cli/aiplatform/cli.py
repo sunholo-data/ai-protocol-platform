@@ -23,6 +23,7 @@ from aiplatform.commands.compaction import compaction
 from aiplatform.commands.deploy import deploy
 from aiplatform.commands.docs import docs
 from aiplatform.commands.folder import folder
+from aiplatform.commands.google import google
 from aiplatform.commands.groups import groups
 from aiplatform.commands.guide import guide
 from aiplatform.commands.kb import kb
@@ -67,6 +68,7 @@ main.add_command(client)
 main.add_command(deploy)
 main.add_command(docs)
 main.add_command(folder)
+main.add_command(google)
 main.add_command(groups)
 main.add_command(guide)
 main.add_command(kb)

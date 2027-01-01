@@ -93,7 +93,7 @@ The `iconUrl`, `protocolVersion`, AgentExtension descriptors, and skill catalogu
 
 A strict A2A client expects JSON-RPC 2.0 envelopes (`{jsonrpc, id, error: {code, message}}`) even at the auth layer. A bare HTTP 401 with an HTML body would crash a peer that's parsing every response as JSON-RPC. `A2AAuthMiddleware` (Starlette `BaseHTTPMiddleware`) runs `get_current_user` on invocation paths; on auth failure returns a proper JSON-RPC envelope with code -32000 (server error reserved range — A2A v0.2 doesn't define a dedicated auth code).
 
-Discovery paths (`/.well-known/agent.json`, `/.well-known/agent-card.json`) skip auth per A2A spec. Gated by `A2A_INVOCATION_REQUIRE_AUTH` (default true; set false in dev / for some Gemini Enterprise auth modes that inject service identity differently).
+Discovery paths (`/.well-known/agent.json`, `/.well-known/agent-card.json`) skip auth per A2A spec. Gated by `A2A_INVOCATION_REQUIRE_AUTH` (default true; the deploy script sets it to true on every tier, because dev and test are public URLs too).
 
 ## Implementation
 
@@ -104,7 +104,7 @@ Discovery paths (`/.well-known/agent.json`, `/.well-known/agent-card.json`) skip
 | Env-gated mount | `backend/fast_api_app.py` | 24 | Mount block AFTER all include_router calls; try/except around degraded-mode |
 | Path-preserving URL rewrite | `frontend/src/app/.well-known/agent.json/route.ts` | 22 | Parse upstream URL, swap origin only, preserve path |
 | Next.js `/a2a` rewrites | `frontend/next.config.mjs` | 11 | Friction 25 fix; rewrites are streaming-safe |
-| Cloud Build env vars | `cloudbuild.yaml` | 6 | `ENABLE_A2A_INVOCATION=true`, `A2A_INVOCATION_REQUIRE_AUTH=false`, `PUBLIC_BASE_URL=<deployed host>` |
+| Cloud Build env vars | `cloudbuild.yaml` | 6 | `ENABLE_A2A_INVOCATION=true`, `A2A_INVOCATION_REQUIRE_AUTH=true`, `PUBLIC_BASE_URL=<deployed host>` |
 | 6 integration tests | `backend/tests/api_tests/test_a2a_invocation.py` (NEW) | 226 | Critical test: mount via FastAPI TestClient, assert /a2a/.well-known/agent.json returns 200 (regression guard for Friction 27) |
 | Peer probe | `scripts/simulate-a2a-peer.py` (NEW) | 250 | 6-step stdlib-only peer simulation; AP_URL env var |
 | POST probe | `scripts/verify-a2a.sh` | +54 | Existing discovery-only probe gains a POST invocation check at tail |

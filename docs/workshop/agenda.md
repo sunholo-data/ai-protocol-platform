@@ -133,7 +133,7 @@ Attendees arrive having already run `make dev-local`. The room buzzes from minut
 - "Where to take this next" closing slide:
   - Public template at [sunholo-data/ai-protocol-platform](https://github.com/sunholo-data/ai-protocol-platform) — clone with full history
   - Workshop materials at [sunholo-data/build-ai-uis-beyond-chat](https://github.com/sunholo-data/build-ai-uis-beyond-chat) — agenda, code tour, helper-agent design
-  - The 4 AIPLA template-extensions (sprints 2.11–2.14) as advanced patterns
+  - The 4 education-fork template-extensions (sprints 2.11–2.14) as advanced patterns
   - **Deploying your fork:** the template ships two `cloudbuild.yaml` files because the platform itself runs both Cloud Run topologies. Most forks only need one. [`docs/ops/deployment-models.md`](../ops/deployment-models.md) is the 5-minute read that picks single-service sidecar vs paired sidecar+standalone *before* `git push`, with a removal recipe for the file you don't need. Saved one downstream fork ~6 months of failing CI builds (G44).
   - GitHub Discussions for questions
 - Q&A.
@@ -159,7 +159,7 @@ Realistic schedule expects ~10 min slack across blocks (someone's question, a de
 ## What makes it amazing (five amplifiers)
 
 1. **Pre-work works.** Attendees arrive with a working platform. Dry-run pre-work on a fresh laptop NOT in the dev environment to catch invisible-to-you issues.
-2. **The workshop helper agent IS the meta-demo.** It runs on the platform, uses every protocol, and demonstrates all four AIPLA template-extensions. **Critically: it's preloaded with the workshop's own docs corpus** — this agenda, the [`code-tour`](code-tour.md), the [`protocol-gotchas`](protocol-gotchas.md), every shipped sprint doc in `docs/design/v6.X.Y/implemented/`, every howto in `docs/integrations/`. Attendees can ask it "how does the surface-context loop work?" or "what's the seven-gate access control on iframe-context?" and get the actual design-doc answer, not a hallucinated one. Detailed design in [`helper-agent-design.md`](helper-agent-design.md). **The docs corpus is the demo** — RAG over real design docs proves the "document-centric UI" axiom in real time.
+2. **The workshop helper agent IS the meta-demo.** It runs on the platform, uses every protocol, and demonstrates all four education-fork template-extensions. **Critically: it's preloaded with the workshop's own docs corpus** — this agenda, the [`code-tour`](code-tour.md), the [`protocol-gotchas`](protocol-gotchas.md), every shipped sprint doc in `docs/design/v6.X.Y/implemented/`, every howto in `docs/integrations/`. Attendees can ask it "how does the surface-context loop work?" or "what's the seven-gate access control on iframe-context?" and get the actual design-doc answer, not a hallucinated one. Detailed design in [`helper-agent-design.md`](helper-agent-design.md). **The docs corpus is the demo** — RAG over real design docs proves the "document-centric UI" axiom in real time.
 3. **"Watch the wire" moments.** Each protocol block has a DevTools-network demo showing actual bytes. Developers want to see the protocol, not abstractions over it.
 4. **Live `/.well-known/agent.json` + skills dropdown finale.** Two checkpoints. Attendees see their public artifact.
 5. **Show-and-tell submission via the helper agent.** Workspace pane updates live with submissions. Social momentum.
@@ -186,4 +186,4 @@ Realistic schedule expects ~10 min slack across blocks (someone's question, a de
 
 - [`../talks/ai-ui-protocol-stack.md`](../talks/ai-ui-protocol-stack.md) — the protocol overview deck
 - [`code-tour.md`](code-tour.md) — what to read after the workshop
-- v6.2.0 SEQUENCE.md — the four AIPLA template-extensions referenced as "advanced patterns" in block 6
+- v6.2.0 SEQUENCE.md — the four education-fork template-extensions referenced as "advanced patterns" in block 6

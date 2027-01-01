@@ -80,6 +80,21 @@ log = logging.getLogger(__name__)
 _MAPPING_TIER = os.environ.get("PPA_OBLIGATION_TIER", "pro")
 
 
+# User-facing: also the headline of the assumptions form.
+_NO_EFFECTIVE_DATE = (
+    "No effective date (the contract's start date) was found in this document, and the analysis won't guess one. "
+    "Confirm the date to continue."
+)
+
+# The form asks for a fixed set of values whatever the contract says, so without
+# this the model reads the form as proof that they are blank in the contract.
+_REFUSAL_AGENT_NOTE = (
+    "Tell the user only what `error` and `unmapped` say. The form asks for the same values for every contract: a "
+    "field in it does NOT mean the contract leaves that term blank. Never call the contract a template, or say its "
+    "price, dates or capacity are missing, unless `unmapped` says so."
+)
+
+
 def obligation_cache_key(identity: str, effective_date: str | None = None) -> str:
     """App-scoped state key for a cached obligation mapping, keyed by the doc
     identity (doc_id or gs_url) -- the same trust model as the clause cache.
@@ -373,9 +388,8 @@ async def map_ppa_obligations(
     obligations" refusal -- surface these reasons to the user) and
     `needs_effective_date` (true for the template-contract case below).
 
-    Template-form PPAs (blank "[dd MM yyyy]" start dates, `[●]` prices) cannot
-    anchor OR value a timeline from the document alone. Rather than dead-end,
-    the tool then returns a STRUCTURED ELICITATION envelope: `error` +
+    When the document alone can't anchor or value a timeline (no start date, or
+    a template with blank prices), the tool doesn't dead-end: it returns a STRUCTURED ELICITATION envelope: `error` +
     `needs_assumptions: true` + `elicitation` (a typed field set — effective
     date, Guaranteed COD date, Contract Capacity, price, and policy knobs, each
     with the source clause + the formula it feeds). The app renders it as an
@@ -580,6 +594,7 @@ async def map_ppa_obligations(
             "doc_id": identity,
             "unmapped": [u.model_dump() for u in exc.unmapped],
             "needs_effective_date": exc.needs_effective_date,
+            "agent_note": _REFUSAL_AGENT_NOTE,
             # A template-contract refusal is NOT a dead-end: return the
             # structured elicitation so the app renders an A2UI form the user
             # can complete (7.8 M1). The workbench refusal panel still shows
@@ -659,6 +674,14 @@ def _restamp_elicit_seq(result_str: str, tool_context: ToolContext | None) -> st
         return result_str
     if isinstance(data, dict) and data.get("needs_assumptions"):
         data["elicit_seq"] = _next_elicit_seq(tool_context)
+        # The cache holds the extraction, not our wording: rebuild that part so
+        # an old entry doesn't keep serving text we have since corrected.
+        data["agent_note"] = _REFUSAL_AGENT_NOTE
+        if data.get("needs_effective_date"):
+            data["error"] = _NO_EFFECTIVE_DATE
+        data["elicitation"] = build_obligation_elicitation(
+            str(data.get("doc_id") or ""), reason=str(data.get("error") or "")
+        ).model_dump()
         return json.dumps(data)
     return result_str
 
@@ -769,9 +792,8 @@ def _assemble_payload(
     else:
         if not mapping.effective_date or not str(mapping.effective_date).strip():
             raise MappingError(
-                "No effective date could be established for this contract -- refusing to anchor day offsets on "
-                "a guess (template-form PPAs often leave the start date blank). Ask the user to confirm the "
-                "contract's effective/start date, then re-call this tool with effective_date=YYYY-MM-DD.",
+                _NO_EFFECTIVE_DATE,
+                unmapped=list(mapping.unmapped),
                 needs_effective_date=True,
             )
         try:

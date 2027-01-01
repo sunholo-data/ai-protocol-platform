@@ -46,7 +46,7 @@ sandbox service's origin.
 > **Original wording 2026-05-21 (template-mcp-apps-artefacts sprint item #28)**
 > recommended a `useSandboxedIframeMessages` hook with window-identity auth as the
 > path for non-agent-summoned (button-click) artefacts. **Revised 2026-06-05** after
-> AIPLA fork sprint MCPAPP-SPEC validated the spec-compliant path end-to-end and
+> education fork sprint MCPAPP-SPEC validated the spec-compliant path end-to-end and
 > deleted the hook on merge — single-path discipline, no fallback. The
 > opaque-origin sub-case below is preserved as a cautionary note so the next
 > implementer doesn't rediscover it.
@@ -80,7 +80,7 @@ If you reach for a raw iframe with `sandbox="allow-scripts"` (no
 
 The only auth for this raw configuration is window-object identity
 (`event.source === iframeRef.current?.contentWindow`) — which IS safe from
-spoofing but is **off-spec** at the iframe ↔ host layer. AIPLA shipped that
+spoofing but is **off-spec** at the iframe ↔ host layer. The education fork shipped that
 exact pattern (a `useSandboxedIframeMessages` hook) on 2026-05-21 morning,
 proved the spec-compliant alternative same day, and **deleted the hook** on
 merge. The platform never adopted the off-spec path either.

@@ -7,12 +7,12 @@
 **Dependencies**: None  
 **Created**: 2026-05-21  
 **Last Updated**: 2026-06-07  
-**Source items**: #1 #2 #3 #4 #11 #12 (CPH Uni AIPLA upstream feedback — **all 45 of that log's entries triaged 2026-07-29, see the section directly below**); G13–G22 (gde-ap-agent fork, 2026-06-02, ailang msg `8e82510d`); G23 (downstream fork user, 2026-06-03 — sanitize/docs asymmetry); G39 (gde-ap-agent fork A2A discovery debug, 2026-06-05 — well-known proxy gap on Cloud Run multi-container deploys); G44 (gde-ap-agent fork dual-cloudbuild investigation, 2026-06-07 — deployment-model choice not discoverable, fork ran 6 months with failing standalone-backend trigger)
+**Source items**: #1 #2 #3 #4 #11 #12 (education-fork upstream feedback — **all 45 of that log's entries triaged 2026-07-29, see the section directly below**); G13–G22 (gde-ap-agent fork, 2026-06-02, ailang msg `8e82510d`); G23 (downstream fork user, 2026-06-03 — sanitize/docs asymmetry); G39 (gde-ap-agent fork A2A discovery debug, 2026-06-05 — well-known proxy gap on Cloud Run multi-container deploys); G44 (gde-ap-agent fork dual-cloudbuild investigation, 2026-06-07 — deployment-model choice not discoverable, fork ran 6 months with failing standalone-backend trigger)
 
-## AIPLA feedback-log triage (2026-07-29)
+## education-fork feedback-log triage (2026-07-29)
 
-The CPH Uni AIPLA fork maintains a running friction log at
-`cphu-aipla-app/docs/upstream-feedback.md` — **45 entries** as of 2026-07-29.
+The education fork maintains a running friction log at
+`docs/upstream-feedback.md` in that fork — **45 entries** as of 2026-07-29.
 Until now only **#1–4, #11, #12** had ever been ingested here (see *Source
 items* above). The rest were never triaged upstream.
 
@@ -34,7 +34,7 @@ in place. Outcome:
 > 2026-06-05 in `template-dx-hardening.md`. And #32 below.
 >
 > The reverse also happened: that same index claimed **#16** and **#23** were
-> shipped when they are not — #23's citation is the AIPLA fork's own commit
+> shipped when they are not — #23's citation is the education fork's own commit
 > hash copied across. Both index rows are now corrected. **Trust neither the
 > index nor a single grep — verify against the code that owns the behaviour.**
 >
@@ -79,7 +79,7 @@ signal we get.
 | #4 CLI hardcoded URLs → config.yaml | ✅ Pre-existing | `cli/aiplatform/config.yaml` loaded at startup |
 | #11a `aitana://` URI scheme | ✅ Pre-existing | InlineCitation uses `branding.CITATION_SCHEME` constant |
 | **#11b `__aitanaTransport` field name** | ✅ Shipped 2026-06-05 | 4 callsites now use `branding.TRANSPORT_FIELD` (`mcpClient.ts` × 3 + `dev/mcp-apps/passive/page.tsx`) |
-| #12 `_MCP_SANDBOX_URL` Aitana default | ⚠️ **Claim was wrong — fixed 2026-07-29** | "Defaults to empty string" described the CODE default (`NEXT_PUBLIC_MCP_SANDBOX_URL`), not the `cloudbuild.yaml` substitution — which still carried a LIVE Aitana sandbox URL and shipped it to every fork. Caught by the AIPLA fork's own re-triage, not by us. The sanitizer now blanks it (documented intent: MCP Apps degrade gracefully rather than pointing at someone else's infra), and a regex neutralises ALL live `*.a.run.app` hosts — the earlier de-branding renamed the service but left the project hash, so 15 files looked generic while still resolving to our infrastructure |
+| #12 `_MCP_SANDBOX_URL` Aitana default | ⚠️ **Claim was wrong — fixed 2026-07-29** | "Defaults to empty string" described the CODE default (`NEXT_PUBLIC_MCP_SANDBOX_URL`), not the `cloudbuild.yaml` substitution — which still carried a LIVE Aitana sandbox URL and shipped it to every fork. Caught by the education fork's own re-triage, not by us. The sanitizer now blanks it (documented intent: MCP Apps degrade gracefully rather than pointing at someone else's infra), and a regex neutralises ALL live `*.a.run.app` hosts — the earlier de-branding renamed the service but left the project hash, so 15 files looked generic while still resolving to our infrastructure |
 | **G13 deployed-fork bootstrap** | ✅ Scripts shipped 2026-07-29 — ⚠️ **not yet run against real GCP** | The four sub-scripts now exist: [`create-artifact-bucket.sh`](../../../scripts/create-artifact-bucket.sh), [`create-agent-engine.sh`](../../../scripts/create-agent-engine.sh), [`create-search-datastore.sh`](../../../scripts/create-search-datastore.sh), [`deploy-mcp-sandbox.sh`](../../../scripts/deploy-mcp-sandbox.sh), and `bootstrap-gcp-project.sh` step 5 points at all four. All are idempotent and validate arguments locally (`bash -n` + shellcheck clean, arg/help paths exercised). **The GCP API calls themselves are unverified** — they were written from the gde-ap-agent failure reports, not from a live run. Verify against a throwaway project before relying on them |
 | G14 region-aware Vertex Agent Engine | ⏳ Deferred to FORK-ERGO-B | Needs real cross-region test |
 | **G15 bare-id expansion** | ✅ Shipped 2026-06-05 | New [`backend/tools/resource_ids.py`](../../../backend/tools/resource_ids.py) — `resolve_resource_id("vertex_datastore", value)` expands bare ids to full resource paths; full paths pass through unchanged. Wired in [`backend/adk/agent.py:218`](../../../backend/adk/agent.py#L218). +7 tests in [`test_resource_ids.py`](../../../backend/tests/unit/test_resource_ids.py) |
@@ -333,7 +333,7 @@ ai-protocol-platform` (msg `8e82510d`) referencing the fork's local
 
 Each item below is either (a) a 4xx/5xx the fork hit in production, or (b) a feature the
 template should ship that the fork had to invent. Commits cited so the upstream maintainer
-can read the diff. Numbering is `G13`–`G22` to avoid colliding with CPH Uni's #13–#22 in
+can read the diff. Numbering is `G13`–`G22` to avoid colliding with the education fork's #13–#22 in
 [SEQUENCE.md](SEQUENCE.md).
 
 ### Item G13 — Deployed-fork bootstrap automation

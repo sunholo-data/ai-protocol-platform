@@ -40,6 +40,7 @@ from auth.access_context import AccessContext
 from auth.firebase_auth import User
 from budget import BudgetExceededError
 from db.models import SkillConfig
+from integrations.google_oauth.preflight import google_preflight_events
 from skills.skill_config import get_skill, resolve_skill_ref
 
 logger = logging.getLogger(__name__)
@@ -341,6 +342,16 @@ async def process_skill_request(
         context=[],
         forwardedProps={},
     )
+
+    # A skill reaching a per-user Google MCP server needs the
+    # caller's token fresh BEFORE the run (ADK's header_provider is sync). Not
+    # connected / revoked / incomplete is a user state -> a normal reply with a
+    # settings link, not a run. The action-triggered path does the same.
+    preflight_events = await google_preflight_events(agent, user.uid, thread_id=thread_id, run_id=run_input.run_id)
+    if preflight_events is not None:
+        for event in preflight_events:
+            yield event
+        return
 
     try:
         async for event in stream_agui_events(agui_agent, run_input):

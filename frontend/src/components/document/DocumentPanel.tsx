@@ -8,6 +8,7 @@ import type { ParseStatus } from "@/hooks/useDocBrowser";
 import { DocumentHeader } from "./DocumentHeader";
 import { DocumentFooter } from "./DocumentFooter";
 import { DocumentViewer } from "./DocumentViewer";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface DocumentPanelProps {
   /** DOC-WORKBENCH P4b — send a passage instruction down the ordinary chat
@@ -28,18 +29,14 @@ function pickCaption(doc: DocumentDetail | null): string {
   return "Loading content…";
 }
 
-function Skeleton({ caption }: { caption: string }) {
+function PanelSkeleton({ caption }: { caption: string }) {
   return (
-    <div className="flex h-full flex-col" data-testid="doc-panel-loading">
-      <div className="h-10 animate-pulse border-b bg-muted/40" />
+    <div role="status" className="flex h-full flex-col" data-testid="doc-panel-loading">
+      <Skeleton className="h-10 rounded-none border-b bg-muted/40" />
       <div className="flex-1 space-y-3 p-3">
         <div className="text-xs text-muted-foreground">{caption}</div>
-        {[80, 60, 90, 50].map((w) => (
-          <div
-            key={w}
-            className="h-3 animate-pulse rounded bg-muted"
-            style={{ width: `${w}%` }}
-          />
+        {["w-4/5", "w-3/5", "w-[90%]", "w-1/2"].map((w) => (
+          <Skeleton key={w} className={`h-3 rounded ${w}`} />
         ))}
       </div>
     </div>
@@ -70,7 +67,7 @@ export function DocumentPanel({ docId, onSurfaceChatMessage, activitySink }: Doc
   const bodyRef = useRef<HTMLDivElement>(null);
 
   if (isLoading || (!doc && !error)) {
-    return <Skeleton caption={pickCaption(doc)} />;
+    return <PanelSkeleton caption={pickCaption(doc)} />;
   }
 
   if (error || !doc) {
@@ -101,7 +98,7 @@ export function DocumentPanel({ docId, onSurfaceChatMessage, activitySink }: Doc
   }
 
   if (isPendingStatus(doc.parseStatus)) {
-    return <Skeleton caption="Parsing document…" />;
+    return <PanelSkeleton caption="Parsing document…" />;
   }
 
   if (!doc.blocks || doc.blocks.length === 0) {

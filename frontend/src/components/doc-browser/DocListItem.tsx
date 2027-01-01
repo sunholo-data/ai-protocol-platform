@@ -6,14 +6,28 @@ import type { Folder, ParsedDocument, ParseStatus } from "@/hooks/useDocBrowser"
 import { fetchWithAuth } from "@/lib/apiClient";
 import { notifyDocumentsChanged } from "@/lib/documentEvents";
 import { DocumentPreview } from "@/components/document/DocumentPreview";
-import { DOC_DRAG_TYPE, MENU_CONTENT_CLASS, MENU_ITEM_CLASS, renameDocument, useMoveDocument } from "./folderActions";
+import {
+  DOC_DRAG_TYPE,
+  MENU_CONTENT_CLASS,
+  MENU_ITEM_CLASS,
+  renameDocument,
+  useMoveDocument,
+  type DriveRenameOutcome,
+} from "./folderActions";
 import { MoveFeedback } from "./MoveFeedback";
+import { DriveCopyMarks } from "./DriveFolderBits";
+import { DriveRenameFeedback, DriveSaveMenuItems, DriveTrashFeedback, type TrashState } from "./DriveSaveRowBits";
+import { DriveMovePicker } from "@/components/document/DriveMovePicker";
+import { safeDriveUrl } from "@/lib/driveCopy";
+import { trashInDrive } from "@/lib/driveSave";
 import Link from "next/link";
 import { AddToProjectMenu, type ProjectMenuFeedback } from "@/components/projects/AddToProjectMenu";
 import { NewProjectInline } from "@/components/projects/NewProjectInline";
 import { ProjectChips } from "@/components/projects/ProjectChips";
 import { createProjectWithFreeName } from "@/hooks/useProjects";
 import { useConfirm } from "@/components/ui/confirm";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 
 /** Keep menu clicks/keys from reaching the row (which would open the doc). */
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -68,6 +82,21 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
   const [renamed, setRenamed] = useState<{ from: string; to: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const keepFocusRef = useRef(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+
+  // The saved Drive file (driveSave): what renaming did to it, "Move in Drive…", and the bin.
+  const [driveRename, setDriveRename] = useState<(DriveRenameOutcome & { name: string; approveOpened: boolean }) | null>(null);
+  const [retryingDriveRename, setRetryingDriveRename] = useState(false);
+  const [movingInDrive, setMovingInDrive] = useState(false);
+  const [trash, setTrash] = useState<TrashState | null>(null);
+  // Closing the picker hands focus back to the ··· button, once the row has re-rendered.
+  const refocusMenuRef = useRef(false);
+  useEffect(() => {
+    if (!movingInDrive && refocusMenuRef.current) {
+      refocusMenuRef.current = false;
+      menuTriggerRef.current?.focus();
+    }
+  }, [movingInDrive]);
 
   // Projects: "Add to project…" feedback, and the inline "+ New project…" field (E3).
   const [projectFeedback, setProjectFeedback] = useState<ProjectMenuFeedback | null>(null);
@@ -81,6 +110,11 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
       inputRef.current.setSelectionRange(0, stemLength(inputRef.current.value));
     }
   }, [editing]);
+
+  // A Drive copy sits where the file lives in Drive and carries its name: it
+  // moves and renames with Drive. A kept copy (access lost) or one edited here
+  // is the person's own.
+  const followsDrive = doc.source === "drive" && doc.sourceState !== "kept" && doc.sourceState !== "edited";
 
   const dot = STATUS_DOT[doc.parseStatus] ?? STATUS_DOT.pending;
   const fmtColor =
@@ -202,9 +236,34 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
     if (result.ok) {
       setRenamed({ from: doc.originalFilename, to: result.name });
       setEditing(false);
+      setDriveRename(result.driveRename ? { ...result.driveRename, name: result.name, approveOpened: false } : null);
     } else {
       setActionError(result.message);
     }
+  }
+
+  /** The rename stood here but not in Drive: send it again (the server renames the Drive file to match). */
+  async function retryDriveRename() {
+    if (!driveRename) return;
+    setRetryingDriveRename(true);
+    const result = await renameDocument(doc.id, driveRename.name);
+    setRetryingDriveRename(false);
+    if (result.ok) {
+      setDriveRename(
+        result.driveRename
+          ? { ...result.driveRename, name: result.name, approveOpened: false }
+          : { status: "renamed", message: "", name: result.name, approveOpened: false },
+      );
+    } else {
+      setDriveRename({ status: "failed", message: result.message, name: driveRename.name, approveOpened: false });
+    }
+  }
+
+  async function binDriveFile() {
+    setTrash({ pending: true });
+    const result = await trashInDrive(doc.id);
+    setTrash({ result, approveOpened: false });
+    if (result.status === "trashed") notifyDocumentsChanged();
   }
 
   const editRow = (
@@ -223,7 +282,12 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
         }}
         className="min-w-0 flex-1 rounded border bg-background px-1.5 py-0.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-60"
       />
-      <span id={`${nameId}-hint`} className="shrink-0 text-[11px] text-muted-foreground">
+      <span
+        id={`${nameId}-hint`}
+        className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground"
+        role={renaming ? "status" : undefined}
+      >
+        {renaming && <Spinner size="xs" />}
         {renaming ? "Saving…" : "Enter ↵ / Esc"}
       </span>
     </div>
@@ -235,7 +299,12 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
       onDragStart={(e) => {
         e.dataTransfer.setData(
           DOC_DRAG_TYPE,
-          JSON.stringify({ id: doc.id, folderId: doc.folderId, filename: doc.originalFilename }),
+          JSON.stringify({
+            id: doc.id,
+            folderId: doc.folderId,
+            filename: doc.originalFilename,
+            ...(doc.driveSave ? { savedToDrive: true } : {}),
+          }),
         );
         // A folder drop MOVES the document; a project drop ADDS it (copy).
         e.dataTransfer.effectAllowed = "copyMove";
@@ -253,9 +322,10 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
           className={`h-2 w-2 shrink-0 rounded-full ${dot.color}`}
           aria-label={dot.title}
         />
-        <span id={nameId} className="min-w-0 flex-1 truncate text-foreground">
+        <span id={nameId} className="min-w-0 flex-1 truncate text-foreground" title={name}>
           {name}
         </span>
+        <DriveCopyMarks doc={doc} />
         <ProjectChips projectIds={doc.projectIds} />
         {doc.source === "generated" && (
           <span
@@ -275,14 +345,16 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
       </button>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
+          ref={menuTriggerRef}
           aria-label="Document actions"
           aria-describedby={nameId}
           disabled={move.pending}
+          aria-busy={move.pending || undefined}
           onClick={stop}
           onKeyDown={stop}
-          className="shrink-0 rounded px-1 text-muted-foreground opacity-0 hover:bg-accent focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover:opacity-100 data-[state=open]:opacity-100 disabled:opacity-50"
+          className="shrink-0 rounded px-1 text-muted-foreground opacity-0 hover:bg-accent focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100 disabled:opacity-50"
         >
-          {move.pending ? "…" : "⋯"}
+          {move.pending ? <Spinner size="xs" /> : "⋯"}
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
@@ -298,24 +370,39 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
               }
             }}
           >
-            <DropdownMenu.Item className={MENU_ITEM_CLASS} onSelect={startRename}>
-              Rename
-            </DropdownMenu.Item>
-            <DropdownMenu.Separator className="my-1 h-px bg-border" />
-            <DropdownMenu.Label className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
-              {moveTargets.length > 0 ? "Move to…" : "No other folders to move to"}
-            </DropdownMenu.Label>
-            {moveTargets.map((f) => (
-              <DropdownMenu.Item
-                key={f.id}
-                className={MENU_ITEM_CLASS}
-                aria-label={`Move to ${f.name}`}
-                onSelect={() => void move.move(doc.id, f.id)}
-              >
-                {f.name}
-              </DropdownMenu.Item>
-            ))}
-            <DropdownMenu.Separator className="my-1 h-px bg-border" />
+            {!followsDrive && (
+              <>
+                <DropdownMenu.Item className={MENU_ITEM_CLASS} onSelect={startRename}>
+                  Rename
+                </DropdownMenu.Item>
+                <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                <DropdownMenu.Label className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
+                  {moveTargets.length > 0 ? "Move to…" : "No other folders to move to"}
+                </DropdownMenu.Label>
+                {moveTargets.map((f) => (
+                  <DropdownMenu.Item
+                    key={f.id}
+                    className={MENU_ITEM_CLASS}
+                    aria-label={`Move to ${f.name}`}
+                    onSelect={() => void move.move(doc.id, f.id)}
+                  >
+                    {f.name}
+                  </DropdownMenu.Item>
+                ))}
+                <DropdownMenu.Separator className="my-1 h-px bg-border" />
+              </>
+            )}
+            {/* Saved to Drive: its Drive file can be moved, opened, or binned from here. */}
+            {doc.driveSave ? (
+              <DriveSaveMenuItems
+                save={doc.driveSave}
+                onMoveInDrive={() => {
+                  keepFocusRef.current = true;
+                  setMovingInDrive(true);
+                }}
+                onTrash={() => void binDriveFile()}
+              />
+            ) : null}
             {/* A folder holds a document; projects only tag it (it stays put). */}
             <AddToProjectMenu
               docId={doc.id}
@@ -336,13 +423,14 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
         onClick={(e) => { e.stopPropagation(); void askDelete(); }}
         onKeyDown={stop}
         disabled={deleting}
+        aria-busy={deleting || undefined}
         title="Delete document"
         aria-label="Delete document"
         aria-describedby={nameId}
-        className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 rounded p-0.5 transition-opacity disabled:opacity-50 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+        className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 rounded p-0.5 transition-opacity disabled:opacity-50 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
       >
         {deleting ? (
-          <span className="block h-3 w-3 text-[11px] leading-3">…</span>
+          <Spinner size="xs" />
         ) : (
           <svg className="h-3 w-3" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
             <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
@@ -369,18 +457,48 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
             </p>
           )}
           {needsReparse && (
-            <button
-              type="button"
+            <Button
+              variant="destructive-outline"
+              size="sm"
               onClick={handleReparse}
-              disabled={reparsing}
-              className="shrink-0 rounded border border-destructive/40 px-1.5 py-0.5 text-[11px] text-destructive hover:bg-destructive/10 disabled:opacity-50"
+              pending={reparsing}
+              pendingLabel="Retrying…"
+              className="h-auto gap-1 rounded px-1.5 py-0.5 font-normal"
             >
-              {reparsing ? "…" : "Retry"}
-            </button>
+              Retry
+            </Button>
           )}
         </div>
       )}
       <MoveFeedback state={move} />
+      {driveRename && (
+        <DriveRenameFeedback
+          state={driveRename}
+          retrying={retryingDriveRename}
+          onRetry={() => void retryDriveRename()}
+          onApproveOpened={() => setDriveRename({ ...driveRename, approveOpened: true })}
+          onDismiss={() => setDriveRename(null)}
+        />
+      )}
+      {trash && (
+        <DriveTrashFeedback
+          state={trash}
+          onRetry={() => void binDriveFile()}
+          onApproveOpened={() => setTrash((s) => (s && "result" in s ? { ...s, approveOpened: true } : s))}
+          onDismiss={() => setTrash(null)}
+        />
+      )}
+      {movingInDrive && (
+        <DriveMovePicker
+          docId={doc.id}
+          title={doc.driveSave?.title || name}
+          className="mx-2 mb-1"
+          onClose={() => {
+            refocusMenuRef.current = true;
+            setMovingInDrive(false);
+          }}
+        />
+      )}
       {namingProject && (
         <NewProjectInline
           initialName={name.slice(0, stemLength(name))}
@@ -429,9 +547,9 @@ export function DocListItem({ doc, onClick, moveTargets = [] }: DocListItemProps
     </div>
   );
 
-  // While renaming (or naming a new project), the row holds a text box: no
+  // While renaming (or naming a new project, or picking a Drive folder), the row holds a form: no
   // hover preview over it.
-  if (editing || namingProject) return row;
+  if (editing || namingProject || movingInDrive) return row;
 
   // Hover preview for every document (lazy — mounts only when the tooltip
   // opens, after Radix's 250ms hover delay). Image/PDF → page-1 image from the

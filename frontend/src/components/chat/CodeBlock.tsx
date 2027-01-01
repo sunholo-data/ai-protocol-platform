@@ -81,9 +81,9 @@ function CopyCodeButton({ text }: { text: string }) {
       type="button"
       onClick={copy}
       data-testid="code-copy"
-      className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+      className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
       title={state === "failed" ? "Copying failed — select and copy manually" : "Copy to clipboard"}
-      aria-label="Copy code to clipboard"
+      aria-live="polite"
     >
       {state === "copied" ? (
         <Check className="h-3 w-3" aria-hidden />

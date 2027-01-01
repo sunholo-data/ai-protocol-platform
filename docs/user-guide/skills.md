@@ -81,13 +81,13 @@ The **Instructions** are what the skill is told before every chat. Every part is
 
 - **Language model**: pick a tier under **Tiers (recommended)**: best, pro or lite. A tier chooses a suitable model for you. Faster, cheaper models suit simple skills; the most capable ones suit hard reasoning. You can instead pick one specific model from the lists below the tiers, but a specific model won't run where a stricter data-residency policy applies.
 - **Category** decides which group the skill appears under in the switcher.
-- **Tools** are what the skill can do beyond chatting: search the web, read a web page, read your documents, create a Word document, run code, search knowledge bases. Tick only what it needs.
+- **Tools** are what the skill can do beyond chatting: search the web, read a web page, read your documents, create a Word document, run code, search knowledge bases. Tick only what it needs. The list shows the tools your workspace offers, so another workspace may list different ones.
 
 ![The Language model picker, the Category picker and the Tools checklist with Search, Documents and Analysis tools.](img/skills/07-model-and-tools.png "Model, category and tools.")
 
 ### Let it search knowledge bases
 
-1. In **Tools**, tick **Search knowledge bases**.
+1. In **Tools**, tick the tool that searches knowledge bases. If it isn't in the list, your workspace doesn't offer it.
 2. A **Knowledge bases this skill searches** box appears. Tick the shared knowledge bases it should search.
 3. Tick **Each user's own searchable folders** to let everyone who chats with the skill search the folders *they* made searchable — never anyone else's.
 

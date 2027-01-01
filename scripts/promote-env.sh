@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # promote-env.sh — promote a released version between environments.
 #
-# v6.20.0, AIPLA #46/#47. The SINGLE source of promotion logic: `make promote`
+# v6.20.0, fork feedback #46/#47. The SINGLE source of promotion logic: `make promote`
 # and `aiplatform deploy promote` both call this, so there is one
 # implementation to get right and one to audit.
 #
@@ -10,11 +10,11 @@
 # images by digest and rebuilds only the frontend (NEXT_PUBLIC_* is
 # compile-time-inlined, so a copied UI would carry the SOURCE env's config).
 #
-# WHY A TRIGGER AND NOT `gcloud builds submit` (AIPLA #46/#47) — three reasons,
+# WHY A TRIGGER AND NOT `gcloud builds submit` (fork feedback #46/#47) — three reasons,
 # all learned the hard way downstream:
 #
 #   1. `builds submit .` uploads the OPERATOR'S LOCAL WORKING TREE as the build
-#      source. AIPLA's prod ui:v0.1.3 was built from an untagged laptop commit
+#      source. The education fork's prod ui:v0.1.3 was built from an untagged laptop commit
 #      because of exactly this. `triggers run --tag` makes Cloud Build check the
 #      repo out AT THE TAG, so what ships cannot depend on what is checked out
 #      here. Your local state is irrelevant to a promotion — deliberately.

@@ -1,5 +1,5 @@
 /**
- * Audience-explicit auth (v6.19.0, AIPLA #33/#34).
+ * Audience-explicit auth (v6.19.0, fork feedback #33/#34).
  *
  * This platform runs ONE auth mode at a time, so the reported symptom (a
  * dual-audience endpoint 401ing for one of two concurrent roles) cannot

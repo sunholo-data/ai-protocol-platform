@@ -146,6 +146,22 @@ class TestAvailableModels:
         monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
         assert any(p.provider == "anthropic" for p in model_choice.available_models())
 
+    def test_runnable_ids_ignore_the_chat_offer(self, monkeypatch):
+        # Skill Studio still needs the runnable list when the chat menu is off.
+        monkeypatch.setenv("MODEL_CHOICE", "off")
+        monkeypatch.setenv("MODEL_RESIDENCY_POLICY", "eu-strict")
+        ids = model_choice.runnable_ids()
+        assert ids, "an EU deployment still has models a skill can use"
+        by_id = {m.id: m for m in load_models_config().models}
+        assert all(by_id[i].residency == "eu" for i in ids)
+        assert not any(by_id[i].provider == "anthropic" for i in ids)
+
+    def test_runnable_ids_follow_provider_keys(self, monkeypatch):
+        by_id = {m.id: m for m in load_models_config().models}
+        assert not any(by_id[i].provider == "anthropic" for i in model_choice.runnable_ids())
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+        assert any(by_id[i].provider == "anthropic" for i in model_choice.runnable_ids())
+
     def test_tiers_only_lists_nothing(self, monkeypatch):
         monkeypatch.setenv("MODEL_CHOICE", "tiers")
         assert model_choice.available_models() == []

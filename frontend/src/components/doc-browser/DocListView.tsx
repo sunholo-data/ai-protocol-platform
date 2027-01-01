@@ -7,7 +7,8 @@ import { useKnowledgeBases } from "@/hooks/useKnowledgeBases";
 import { useFolderProjects } from "@/hooks/useFolderProjects";
 import { useSyncedFolders } from "@/hooks/useSyncedFolders";
 import { DocListFolder } from "./DocListFolder";
-import { DocListFolderGroup } from "./DocListFolderGroup";
+import { DocListFolderGroup, isSyncRoot } from "./DocListFolderGroup";
+import { AddFromDriveRow } from "./DriveFolderBits";
 import { DocListSearch } from "./DocListSearch";
 import { DocParseProgress } from "./DocParseProgress";
 import {
@@ -27,9 +28,13 @@ interface DocListViewProps {
   /** Search text from outside (the sidebar's one search); hides this list's
    * own heading and search box. */
   searchQuery?: string;
+  /** Send a message to the chat — "Add from Google Drive" asks for the Drive tab. */
+  onAsk?: (text: string) => void;
+  /** A reply is running; a message waits. */
+  askBusy?: boolean;
 }
 
-export function DocListView({ uid, skillId, onDocClick, searchQuery: externalQuery }: DocListViewProps) {
+export function DocListView({ uid, skillId, onDocClick, searchQuery: externalQuery, onAsk, askBusy }: DocListViewProps) {
   const {
     folders,
     activeFolderId,
@@ -77,6 +82,9 @@ export function DocListView({ uid, skillId, onDocClick, searchQuery: externalQue
     const folder = node.folder;
     const syncedBy = syncedSourceFor(synced, node.path);
     const projects = subtreeProjects(node, folderProjects);
+    // The "Google Drive" folder starts with a way to bring more files in.
+    const leading =
+      onAsk && syncedBy?.kind === "drive" && isSyncRoot(syncedBy, node.path) ? <AddFromDriveRow onAsk={onAsk} busy={askBusy} /> : undefined;
     if (!folder) {
       return (
         <DocListFolderGroup
@@ -86,6 +94,7 @@ export function DocListView({ uid, skillId, onDocClick, searchQuery: externalQue
           docCount={subtreeDocCount(node)}
           defaultOpen={holdsActive}
           syncedBy={syncedBy}
+          leading={leading}
           projects={projects}
         >
           {subfolders}
@@ -99,6 +108,7 @@ export function DocListView({ uid, skillId, onDocClick, searchQuery: externalQue
         label={node.label}
         defaultOpen={holdsActive}
         syncedBy={folder.system ? null : syncedBy}
+        leading={folder.system ? undefined : leading}
         projects={projects}
         documents={folder.id === activeFolderId ? filteredDocuments : []}
         isActive={folder.id === activeFolderId}
@@ -170,7 +180,9 @@ export function DocListView({ uid, skillId, onDocClick, searchQuery: externalQue
                   onClick={() => handleDocClick(doc)}
                   className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-accent"
                 >
-                  <span className="min-w-0 flex-1 truncate">{doc.originalFilename}</span>
+                  <span className="min-w-0 flex-1 truncate" title={doc.originalFilename}>
+                    {doc.originalFilename}
+                  </span>
                 </button>
               ))
             )}

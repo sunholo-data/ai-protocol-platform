@@ -21,6 +21,7 @@ export function DocListSearch({ value, onChange }: DocListSearchProps) {
       </svg>
       <input
         type="search"
+        aria-label="Search documents"
         placeholder="Search documents…"
         value={value}
         onChange={(e) => onChange(e.target.value)}

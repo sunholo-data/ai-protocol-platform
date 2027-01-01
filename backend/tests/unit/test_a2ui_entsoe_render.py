@@ -105,6 +105,21 @@ def test_empty_rows_render_nothing():
     assert entsoe_prices_to_a2ui("not a dict") is None
 
 
+def test_time_axis_declares_the_market_time_zone():
+    msgs = entsoe_prices_to_a2ui({**_result(), "time_zone": "Europe/Brussels"})
+    dm = next(m["updateDataModel"] for m in msgs if "updateDataModel" in m)
+    assert dm["value"]["x"]["timeZone"] == "Europe/Brussels"
+
+
+def test_warning_leads_the_summary_and_reaches_the_tab():
+    msgs = entsoe_prices_to_a2ui({**_result(), "warning": "These prices are unreliable."})
+    dm = next(m["updateDataModel"] for m in msgs if "updateDataModel" in m)
+    assert dm["value"]["warning"] == "These prices are unreliable."
+    comps = next(m["updateComponents"] for m in msgs if "updateComponents" in m)["components"]
+    texts = [c["text"] for c in comps if c.get("component") == "Text"]
+    assert texts[1] == "Warning: These prices are unreliable."
+
+
 def test_null_prices_do_not_crash_stats():
     """The current, unsettled day carries NULL prices."""
     msgs = entsoe_prices_to_a2ui(_result(rows=[{"ts": "2026-07-17T23:00:00+00:00", "price_eur_mwh": None}]))

@@ -1,6 +1,6 @@
 """`aiplatform approvals` — decide human approvals from a terminal.
 
-Some tools prepare a write that only a person may release (e.g. Severa hours).
+Some tools prepare a write that only a person may release (e.g. timesheet hours).
 These commands show what is waiting and let you approve or cancel it, showing
 the exact server-written review first and sending back the digest of what you
 saw (docs/design/v6.41.0/human-approvals.md).

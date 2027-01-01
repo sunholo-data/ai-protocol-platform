@@ -94,6 +94,23 @@ describe("MemoryList", () => {
     expect(screen.getByText("Prefers Spanish")).toBeInTheDocument();
   });
 
+  it("forget everything shows a busy button while it works", async () => {
+    let release: (r: Response) => void = () => {};
+    handler = (url, init) => {
+      if (init?.method === "DELETE") return new Promise<Response>((r) => (release = r)) as unknown as Response;
+      return res(200, LISTING);
+    };
+    render(<MemoryList />);
+    fireEvent.click(await screen.findByRole("button", { name: "Forget everything…" }));
+    fireEvent.change(screen.getByLabelText("Type forget to confirm"), { target: { value: "forget" } });
+    fireEvent.click(screen.getByRole("button", { name: "Forget everything" }));
+    const busy = await screen.findByRole("button", { name: "Forgetting…" });
+    expect(busy).toHaveAttribute("aria-busy", "true");
+    expect(busy).toBeDisabled();
+    release(res(200, { deleted: 2, refused: 0, failed: 0 }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Forgetting…" })).toBeNull());
+  });
+
   it("forget everything needs the typed word, then clears the list", async () => {
     let cleared = false;
     handler = (url, init) => {

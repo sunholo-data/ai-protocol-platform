@@ -8,7 +8,7 @@
  *
  * Upstream identity: Sunholo (the public template at
  * sunholo-data/ai-protocol-platform). Downstream consumers (Aitana,
- * AIPLA, etc.) override this object in their own forks.
+ * The education fork, etc.) override this object in their own forks.
  *
  * NOT in scope here:
  * - Skill content (lives in Firestore + skill templates)

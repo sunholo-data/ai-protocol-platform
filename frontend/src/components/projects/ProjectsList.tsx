@@ -7,6 +7,7 @@ import { createProject, useProjects } from "@/hooks/useProjects";
 import { useProjectChatHref } from "@/hooks/useProjectChatHref";
 import { useFormat } from "@/i18n";
 import { navigateTo, useOptionalRouter } from "@/lib/useOptionalRouter";
+import { Skeleton } from "@/components/ui/skeleton";
 import { NewProjectInline } from "./NewProjectInline";
 
 /** `/projects` — every project, most recently opened first. A project opens its
@@ -53,11 +54,11 @@ export function ProjectsList({ uid }: { uid: string }) {
       )}
 
       {status === "loading" && projects.length === 0 && (
-        <ul role="status" aria-label="Loading your projects" className="space-y-2">
+        <div role="status" aria-label="Loading your projects" className="space-y-2">
           {[0, 1, 2].map((i) => (
-            <li key={i} className="h-16 animate-pulse rounded-lg bg-muted" />
+            <Skeleton key={i} className="h-16 rounded-lg" />
           ))}
-        </ul>
+        </div>
       )}
 
       {status === "error" && (

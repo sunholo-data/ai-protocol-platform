@@ -65,6 +65,8 @@ export interface ProjectDocument {
   originalFilename: string;
   sourceFormat: string;
   parseStatus?: string;
+  parseError?: string | null;
+  blockCount?: number | null;
   folderId?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
@@ -335,6 +337,8 @@ interface StoreState {
 let state: StoreState = { projects: [], status: "loading" };
 let loaded = false;
 let inFlight: Promise<void> | null = null;
+/** Bumped when the list is forgotten, so a slower older load can't restore it. */
+let generation = 0;
 let eventUnsub: (() => void) | null = null;
 const listeners = new Set<() => void>();
 
@@ -348,6 +352,7 @@ function load(): Promise<void> {
   // A background refresh keeps the list on screen; only a first load shows
   // the loading state, and only a first load can fail into "error".
   if (!loaded && state.status !== "loading") emit({ ...state, status: "loading" });
+  const started = generation;
   inFlight = (async () => {
     try {
       const res = await fetchWithAuth(API);
@@ -357,12 +362,13 @@ function load(): Promise<void> {
         .map(normalizeProject)
         .filter((p): p is Project => p !== null)
         .sort(byRecent);
+      if (started !== generation) return;
       loaded = true;
       emit({ projects, status: "ready" });
     } catch {
-      if (!loaded) emit({ projects: [], status: "error" });
+      if (!loaded && started === generation) emit({ projects: [], status: "error" });
     } finally {
-      inFlight = null;
+      if (started === generation) inFlight = null;
     }
   })();
   return inFlight;
@@ -378,28 +384,33 @@ function watchAuth() {
   authUnsub = subscribeToAuthState((user) => {
     const uid = user?.uid ?? null;
     if (authUid !== undefined && uid !== authUid) {
-      loaded = false;
-      inFlight = null;
-      emit({ projects: [], status: "loading" });
+      forget();
+      emit(state);
       if (uid && listeners.size > 0) void load();
     }
     authUid = uid;
   });
 }
 
+function forget() {
+  generation += 1;
+  loaded = false;
+  inFlight = null;
+  state = { projects: [], status: "loading" };
+}
+
 function subscribe(listener: () => void): () => void {
   watchAuth();
   listeners.add(listener);
-  if (listeners.size === 1) {
-    eventUnsub = subscribeProjectsChanged(() => void load());
-    if (!loaded) void load();
-  }
+  // Kept once set up: a change made while no list is on screen (deleting a
+  // project from its own page) must not leave the old list for the next one.
+  eventUnsub ??= subscribeProjectsChanged(() => {
+    if (listeners.size > 0) void load();
+    else forget();
+  });
+  if (listeners.size === 1 && !loaded) void load();
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) {
-      eventUnsub?.();
-      eventUnsub = null;
-    }
   };
 }
 

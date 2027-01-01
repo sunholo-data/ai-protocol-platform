@@ -93,6 +93,16 @@ substitutions:
   # tool reads. Deployment identity; empty means the tool is not
   # configured for this env and says so.
   _ENTSOE_PROJECT: ''
+  # Cloud Billing export table the billing_report tool reads, as
+  # project.dataset.table (standard or detailed export). Deployment identity;
+  # empty means the tool is not configured for this env and says so.
+  _BILLING_EXPORT_TABLE: ''
+  # Tool packs this deployment offers in the Skill Studio picker, comma-separated
+  # ('*' = all). Empty offers none: a pack holds tools for one customer or
+  # integration (adk/tools.py TOOL_PACK_DESCRIPTIONS). _TOOL_HIDE hides single
+  # tools on top. docs/design/template/template-tool-availability.md
+  _TOOL_PACKS: ''
+  _TOOL_HIDE: ''
   _REGION: terraform_managed
   _BUILD_FOLDER: .
   _ARTIFACT_REGISTRY_REPO_URL_CLIENT: terraform_managed
@@ -161,6 +171,33 @@ substitutions:
   _ENABLE_TELEGRAM: 'false'
   _ENABLE_WHATSAPP: 'false'
   _ENABLE_EMAIL: 'false'
+  # Google Drive per-user OAuth (docs/design/v6.44.0/google-drive-per-user-oauth.md).
+  # 'true' appends _GOOGLE_DRIVE_SECRETS to the sidecar's --set-secrets
+  # (scripts/deploy-run-service.sh; promotion forwards the same pair from
+  # cloudbuild.promote.yaml). Leave 'false' until all four secrets exist in this
+  # env's Secret Manager with the runtime SA as accessor — mounting a missing
+  # secret fails the deploy. Flip it per trigger, and that is TWO triggers per
+  # env: the branch trigger AND the tag-release trigger.
+  #
+  # The four secrets: OAuth client id + secret (Google Auth Platform → Clients,
+  # type Web application), the state-JWT signing secret (long random string),
+  # and the token encryption key (32 random bytes, base64:
+  # `openssl rand -base64 32`). Kept in a substitution, not inline, so the
+  # list is defined once and forwarded unchanged by promotion.
+  #
+  # The OAuth client's authorised redirect URI must be EXACTLY
+  #   <PUBLIC_BASE_URL>/api/proxy/api/integrations/google/callback
+  # — the backend derives it from _PUBLIC_BASE_URL, so that substitution must
+  # be set on the env too (or set GOOGLE_OAUTH_REDIRECT_URI to override).
+  _ENABLE_GOOGLE_DRIVE: 'false'
+  _GOOGLE_DRIVE_SECRETS: 'GOOGLE_OAUTH_CLIENT_ID=GOOGLE_OAUTH_CLIENT_ID:latest,GOOGLE_OAUTH_CLIENT_SECRET=GOOGLE_OAUTH_CLIENT_SECRET:latest,GOOGLE_OAUTH_STATE_SECRET=GOOGLE_OAUTH_STATE_SECRET:latest,GOOGLE_TOKEN_ENC_KEY=GOOGLE_TOKEN_ENC_KEY:latest'
+  # Which Google products the one Google connection covers, comma-separated:
+  # drive, drive_write, calendar, gmail_read, sheets
+  # (docs/design/v6.46.0/google-workspace-read-write.md). Empty = drive only,
+  # today's behaviour, whenever _ENABLE_GOOGLE_DRIVE mounts the OAuth secrets.
+  # Enable each product's APIs and add its scopes to the OAuth consent screen
+  # first. Like the switch above, set it on BOTH triggers per env.
+  _GOOGLE_WORKSPACE_PRODUCTS: ''
   # Platform skill owner email. Set to the admin email for this deployment.
   # Forks MUST override this — leaving it empty causes the backend to refuse
   # to start rather than silently using the Aitana fallback (item #3).
@@ -208,7 +245,7 @@ substitutions:
   # forked clean-slate deploy doesn't ship with seven inherited skills
   # the fork author never asked for.
   _INCLUDE_DEMO_SKILLS: 'true'
-  # AIPLA #36: emergency CI-gate bypass. Only settable on a MANUAL
+  # fork feedback #36: emergency CI-gate bypass. Only settable on a MANUAL
   # `gcloud builds triggers run --substitutions=_SKIP_CI_GATE=1` — a branch
   # push cannot pass substitutions, so the gate is un-bypassable on the
   # normal deploy path. Structurally enforced by
@@ -222,7 +259,7 @@ options:
 logsBucket: '${_LOG_BUCKET}'
 
 steps:
-  # --- CI gate (v6.19.0, AIPLA #36) -----------------------------------------
+  # --- CI gate (v6.19.0, fork feedback #36) -----------------------------------------
   # The branch-push deploy trigger and GitHub Actions CI are independent
   # systems: a push fires BOTH in parallel with nothing linking them, so a
   # commit whose CI is red deploys anyway. That is not hypothetical — a
@@ -389,7 +426,7 @@ steps:
   # toolset is what deploys.
   - name: 'gcr.io/cloud-builders/git'
     id: materialize-toolbox-config
-    # Waits on both CI gates like every other step (v6.19.0 / AIPLA #36): a
+    # Waits on both CI gates like every other step (v6.19.0 / fork feedback #36): a
     # commit with red CI must not reach any build stage. Caught by
     # test_cloudbuild_ci_gate.py when this first shipped with waitFor: ['-'].
     waitFor: ['ci-gate-backend', 'ci-gate-frontend']
@@ -414,7 +451,7 @@ steps:
 
   # --- Push images ---
   # Each push writes /workspace/image_<kind> — the image's DIGEST reference,
-  # which the deploy step below consumes (v6.20.0, AIPLA #47).
+  # which the deploy step below consumes (v6.20.0, fork feedback #47).
   #
   #   * `:${BRANCH_NAME}` is still pushed. Nothing may break that reads it.
   #   * `:${SHORT_SHA}` is the immutable identity — present on branch AND tag
@@ -605,17 +642,10 @@ steps:
   # The codebase already derives env this way (`_env_from_project`), so
   # this makes the pipeline agree with the app instead of restating it.
   #
-  # A2A_INVOCATION_REQUIRE_AUTH (2026-09-01) — the inline `case` below keys this
-  # on ENV_TIER so prod gets `true`. It was hardcoded `false` for EVERY env,
-  # while the code default is `true` and backend/protocols/a2a_invocation.py is
-  # explicit that "Production should always leave it true"; `false` exists only
-  # so a dev env can integrate with the Gemini Enterprise auth modes that inject
-  # service identity differently (docs/design/template/
-  # template-a2a-invocation-bridge.md says "set false in dev"). The effect was
-  # that an anonymous POST /a2a reached the JSON-RPC dispatcher on a public
-  # production URL — verified against prod, which answered -32601 "Method not
-  # found" instead of the 401 JSON-RPC envelope. Caught during the test -> prod
-  # readiness audit, before assistant.example.com was repointed at v6.
+  # A2A_INVOCATION_REQUIRE_AUTH — `true` on every tier, set in
+  # scripts/deploy-run-service.sh. Every tier has a public URL, so `false` lets
+  # an anonymous POST /a2a run the agent. A peer that cannot send a Bearer token
+  # needs its own authenticated route, not this switch.
   #
   # ALWAYS-REQUIRED SIDECAR SECRETS (ADK agent engine) — the `SECRETS=` line
   # below. Prose lives out here because a comment INSIDE the `- |` script
@@ -666,6 +696,9 @@ steps:
       - '_AUTH_OPERATOR_DOMAINS=${_AUTH_OPERATOR_DOMAINS}'
       - '_INCLUDE_DEMO_SKILLS=${_INCLUDE_DEMO_SKILLS}'
       - '_ENTSOE_PROJECT=${_ENTSOE_PROJECT}'
+      - '_BILLING_EXPORT_TABLE=${_BILLING_EXPORT_TABLE}'
+      - '_TOOL_PACKS=${_TOOL_PACKS}'
+      - '_TOOL_HIDE=${_TOOL_HIDE}'
       - '_VERTEX_AI_SEARCH_DATASTORE_ID=${_VERTEX_AI_SEARCH_DATASTORE_ID}'
       - '_VERTEX_AI_SEARCH_PROJECT=${_VERTEX_AI_SEARCH_PROJECT}'
       - '_VERTEX_AI_SEARCH_LOCATION=${_VERTEX_AI_SEARCH_LOCATION}'
@@ -692,6 +725,9 @@ steps:
       - '_RESIDENT_SESSION_STORY_ENABLED=${_RESIDENT_SESSION_STORY_ENABLED}'
       - '_RESIDENT_PUSH_BASE_URL=${_RESIDENT_PUSH_BASE_URL}'
       - '_PUBLIC_BASE_URL=${_PUBLIC_BASE_URL}'
+      - '_ENABLE_GOOGLE_DRIVE=${_ENABLE_GOOGLE_DRIVE}'
+      - '_GOOGLE_DRIVE_SECRETS=${_GOOGLE_DRIVE_SECRETS}'
+      - '_GOOGLE_WORKSPACE_PRODUCTS=${_GOOGLE_WORKSPACE_PRODUCTS}'
     args: ['scripts/deploy-run-service.sh']
 
   # --- Post-deploy smoke: fail the build if any critical endpoint is not 200 ---
@@ -825,7 +861,12 @@ steps:
         # a broken python3 or a malformed body into a green gate — an assertion
         # that cannot run reporting success is worse than no assertion, which is
         # the whole reason this gate exists (see the log-only check it replaced).
-        if ! missing=$(python3 -c "import json;d=json.load(open('/tmp/seed'));print(','.join(d.get('mcp_missing') or []))"); then
+        #
+        # The unpinned cloud-sdk image dropped python3 from PATH (2026-11, a
+        # green 10-30 build went red on `python3: command not found`). gcloud
+        # always ships its own interpreter, so fall back to the one it reports.
+        PY=$(command -v python3 || gcloud info --format='value(basic.python_location)')
+        if ! missing=$("$${PY}" -c "import json;d=json.load(open('/tmp/seed'));print(','.join(d.get('mcp_missing') or []))"); then
           echo "ERROR: could not read mcp_missing from the seed response — the registry gate did NOT run" >&2
           exit 1
         fi

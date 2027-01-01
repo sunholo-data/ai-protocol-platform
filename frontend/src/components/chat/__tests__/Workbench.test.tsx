@@ -6,7 +6,8 @@
 // state across tab switches. Verifying this prevents the regression
 // where a future refactor "cleans up" by unmounting inactive tabs.
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -64,11 +65,8 @@ describe("Workbench", () => {
     expect(screen.getByTestId("c-body")).toBeInTheDocument();
 
     // Inactive tabpanels carry the `hidden` class.
-    const panels = screen
-      .getAllByRole("tabpanel", { hidden: true })
-      .concat(screen.getAllByRole("tabpanel"));
-    const aPanel = panels.find((p) => p.id === "workbench-panel-a") as HTMLElement;
-    const bPanel = panels.find((p) => p.id === "workbench-panel-b") as HTMLElement;
+    const aPanel = screen.getByTestId("a-body").closest("[role='tabpanel']") as HTMLElement;
+    const bPanel = screen.getByTestId("b-body").closest("[role='tabpanel']") as HTMLElement;
     expect(aPanel.className).not.toContain("hidden");
     expect(bPanel.className).toContain("hidden");
   });
@@ -116,7 +114,8 @@ describe("Workbench", () => {
         onActiveTabChange={onActiveTabChange}
       />,
     );
-    fireEvent.click(screen.getAllByRole("tab")[1]);
+    // Radix selects on mouse-down (so a drag off the tab doesn't count as a click).
+    fireEvent.mouseDown(screen.getAllByRole("tab")[1], { button: 0 });
     expect(onActiveTabChange).toHaveBeenCalledWith("b");
   });
 
@@ -131,7 +130,7 @@ describe("Workbench", () => {
     );
     const disabledTab = screen.getAllByRole("tab")[1];
     expect(disabledTab).toBeDisabled();
-    fireEvent.click(disabledTab);
+    fireEvent.mouseDown(disabledTab, { button: 0 });
     expect(onActiveTabChange).not.toHaveBeenCalled();
   });
 
@@ -186,7 +185,7 @@ describe("Workbench", () => {
         onActiveTabChange={() => {}}
       />,
     );
-    const activePanel = container.querySelector("[role='tabpanel'][aria-hidden='false']");
+    const activePanel = container.querySelector("[role='tabpanel'][data-state='active']");
     expect(activePanel?.className).toContain("animate-in");
     expect(activePanel?.className).toContain("fade-in");
   });
@@ -270,7 +269,8 @@ describe("Workbench", () => {
     expect(screen.queryByLabelText("new content")).not.toBeInTheDocument();
   });
 
-  it("arrow-right moves activation to the next non-disabled tab", () => {
+  it("arrow-right moves focus and activation to the next non-disabled tab", async () => {
+    const user = userEvent.setup();
     const onActiveTabChange = vi.fn();
     render(
       <Workbench
@@ -279,13 +279,15 @@ describe("Workbench", () => {
         onActiveTabChange={onActiveTabChange}
       />,
     );
-    const tablist = screen.getByRole("tablist");
-    fireEvent.keyDown(tablist, { key: "ArrowRight" });
-    // Skips disabled 'b', lands on 'c'.
-    expect(onActiveTabChange).toHaveBeenCalledWith("c");
+    screen.getAllByRole("tab")[0].focus();
+    await user.keyboard("{ArrowRight}");
+    // Skips disabled 'b', lands on 'c' — and focus goes with it.
+    await waitFor(() => expect(onActiveTabChange).toHaveBeenCalledWith("c"));
+    expect(document.activeElement).toBe(screen.getAllByRole("tab")[2]);
   });
 
-  it("arrow-left wraps around to the last non-disabled tab", () => {
+  it("arrow-left wraps around to the last non-disabled tab", async () => {
+    const user = userEvent.setup();
     const onActiveTabChange = vi.fn();
     render(
       <Workbench
@@ -294,8 +296,27 @@ describe("Workbench", () => {
         onActiveTabChange={onActiveTabChange}
       />,
     );
-    fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowLeft" });
-    expect(onActiveTabChange).toHaveBeenCalledWith("c");
+    screen.getAllByRole("tab")[0].focus();
+    await user.keyboard("{ArrowLeft}");
+    await waitFor(() => expect(onActiveTabChange).toHaveBeenCalledWith("c"));
+  });
+
+  it("Home and End jump to the first and last tab", async () => {
+    const user = userEvent.setup();
+    const onActiveTabChange = vi.fn();
+    render(
+      <Workbench
+        tabs={[tab("a", "A"), tab("b", "B"), tab("c", "C")]}
+        activeTabId="b"
+        onActiveTabChange={onActiveTabChange}
+      />,
+    );
+    const tabs = screen.getAllByRole("tab");
+    tabs[1].focus();
+    await user.keyboard("{End}");
+    await waitFor(() => expect(onActiveTabChange).toHaveBeenLastCalledWith("c"));
+    await user.keyboard("{Home}");
+    await waitFor(() => expect(onActiveTabChange).toHaveBeenLastCalledWith("a"));
   });
 });
 

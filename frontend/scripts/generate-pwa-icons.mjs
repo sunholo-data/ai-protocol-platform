@@ -11,7 +11,7 @@
 // Every output is flattened onto an OPAQUE background. iOS requires an opaque
 // square apple-touch-icon (it applies its own rounding); given transparency it
 // composites onto black or falls back to a screenshot of the page (learned the
-// hard way in the AIPLA fork, 2026-08-14). The maskable icon keeps the glyph
+// hard way in the education fork, 2026-08-14). The maskable icon keeps the glyph
 // inside the inner 80% safe zone because Android crops it to its own shape.
 //
 // The mark is trimmed to its visible shape and centred, then sized to about

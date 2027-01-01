@@ -64,6 +64,7 @@ _Caller = Annotated[Caller, Depends(_caller)]
 class DecisionBody(BaseModel):
     decision: Literal["approve", "cancel"]
     digest: str = Field(min_length=1, max_length=128)
+    option: str | None = Field(default=None, max_length=64)
 
 
 def _http(exc: approvals.ApprovalError) -> HTTPException:
@@ -95,6 +96,7 @@ async def decide_approval(approval_id: str, body: DecisionBody, caller: _Caller)
             user=caller.user,
             channel=caller.channel,
             credential=caller.credential,
+            option=body.option,
         )
     except approvals.ApprovalError as exc:
         raise _http(exc) from exc

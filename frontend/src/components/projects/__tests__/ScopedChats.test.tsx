@@ -49,7 +49,7 @@ const chat: ChatSessionSummary = {
   document_ids: ["d1"],
   skill_id: "sk",
   owner_uid: "u1",
-  title: "EDP curtailment questions",
+  title: "Orion curtailment questions",
   turn_count: 4,
   first_message_at: "2026-10-20T08:00:00Z",
   last_message_at: "2026-10-20T08:10:00Z",
@@ -72,14 +72,14 @@ describe("chat ⋯ → Make this a project", () => {
   it("creates a project from the chat (free name) and links to it", async () => {
     const user = userEvent.setup();
     handlers["POST /api/proxy/api/projects"] = () =>
-      res(201, { ...iberia, id: "p9", name: "EDP curtailment questions (2)", documents: { added: ["d1"], already: [], failed: [] }, chatAdded: true });
+      res(201, { ...iberia, id: "p9", name: "Orion curtailment questions (2)", documents: { added: ["d1"], already: [], failed: [] }, chatAdded: true });
     render(<Harness />);
-    await user.click(screen.getByRole("button", { name: "More actions for EDP curtailment questions" }));
+    await user.click(screen.getByRole("button", { name: "More actions for Orion curtailment questions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Make this a project" }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Created EDP curtailment questions (2)"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Created Orion curtailment questions (2)"));
     expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/projects/p9/chat");
     const post = calls.find((c) => c.key === "POST /api/proxy/api/projects");
-    expect(post?.body).toEqual({ name: "EDP curtailment questions", fromSessionId: "s1", uniqueName: true });
+    expect(post?.body).toEqual({ name: "Orion curtailment questions", fromSessionId: "s1", uniqueName: true });
   });
 
   it("shows the server's error text verbatim", async () => {

@@ -15,7 +15,7 @@ export function ProtocolStripe() {
           {hasTechRoute ? (
             <Link
               href={demo.techHref}
-              className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-primary"
+              className="font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-primary"
             >
               See the full stack ↗
             </Link>
@@ -51,7 +51,7 @@ export function ProtocolStripe() {
                     href={pillar.spec}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="absolute right-2 top-2 rounded px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground/70 transition-colors hover:text-primary"
+                    className="absolute right-2 top-2 rounded px-1 font-mono text-xs uppercase tracking-wider text-muted-foreground/70 transition-colors hover:text-primary"
                     aria-label={`${pillar.label} spec — opens in a new tab`}
                   >
                     spec ↗

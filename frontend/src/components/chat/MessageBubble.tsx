@@ -381,7 +381,8 @@ function A2UISurfaceDispatcher({
   const registry = useSurfaceRegistry();
 
   useEffect(() => {
-    registry.appendMessages(surfaceId, messages, sourceToolCallId);
+    // Only live tool calls reach here (restored messages carry none).
+    registry.appendMessages(surfaceId, messages, sourceToolCallId, undefined, undefined, { turn: true });
   }, [registry, surfaceId, messages, sourceToolCallId]);
 
   return null;

@@ -1,4 +1,4 @@
-.PHONY: guide-bundle guide-check i18n-check guide-shots guide-verify publish-check verify-house-style promote sweep-test-logs dev dev-restart dev-local proxy-check logs help cli-install cli-reinstall cli-uninstall cli-doctor cli-selftest-mock cli-selftest-live cli-selftest verify-a2a setup-gemini-enterprise smoke-long-stream handoff-e2e elicitation-e2e model-fallback-e2e adk-conformance fetch-ailang-wasm gate-obligation-artefact toolbox-install template-parity template-triage link-check materialize-config upstream-merge check-routing port-up check-guards pwa-icons knowledge-scheduler
+.PHONY: google-oauth-local-env guide-bundle guide-check i18n-check guide-shots guide-verify publish-check verify-house-style promote sweep-test-logs dev dev-restart dev-local proxy-check logs help cli-install cli-reinstall cli-uninstall cli-doctor cli-selftest-mock cli-selftest-live cli-selftest verify-a2a setup-gemini-enterprise smoke-long-stream handoff-e2e elicitation-e2e model-fallback-e2e adk-conformance fetch-ailang-wasm gate-obligation-artefact toolbox-install template-parity template-triage link-check materialize-config upstream-merge check-routing port-up check-guards pwa-icons knowledge-scheduler
 
 # ── AILANG WASM deontic engine (ppa-obligation-analysis artefact, 7.6) ──────
 # Runtime is pinned in ONE place. Bump AILANG_VERSION in a reviewed one-liner
@@ -37,6 +37,12 @@ dev-restart:
 dev-local:
 	@chmod +x scripts/dev-local.sh
 	@scripts/dev-local.sh
+
+# Pull the Google Drive OAuth secrets from Secret Manager into backend/.env
+# for local `make dev`. Required: PROJECT=<gcp-project-id> holding the four secrets.
+google-oauth-local-env:
+	@chmod +x scripts/google-oauth-local-env.sh
+	@scripts/google-oauth-local-env.sh $(PROJECT)
 
 # Smoke-test the frontend→backend proxy bridge locally.
 # Starts both servers, probes /api/proxy/health, then exits.
@@ -119,7 +125,7 @@ setup-gemini-enterprise:
 smoke-long-stream:
 	@./scripts/smoke-long-stream.sh $(or $(ENV),dev)
 
-# ARTIFACT-PROMOTION (v6.20.0, AIPLA #47): promote a released version to the
+# ARTIFACT-PROMOTION (v6.20.0, fork feedback #47): promote a released version to the
 # next env by COPYING the tested images by digest (backend + toolbox) and
 # rebuilding only the frontend from the same tag with the target's config.
 # Dry run by default — pass GO=1 to actually execute.

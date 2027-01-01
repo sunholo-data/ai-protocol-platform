@@ -2,7 +2,9 @@
 
 /**
  * The library folder prefixes the user's GitHub sources write into — so My
- * Documents can mark those folders and not offer to rename them.
+ * Documents can mark those folders and not offer to rename them. Also the
+ * `Google Drive` folder (`kind: "drive"`), where Drive copies mirror where
+ * each file lives in Drive (google-drive-import.md).
  *
  * A GitHub source places files by folder NAME; renaming a synced folder would
  * make the next sync recreate the old one. The server refuses that rename
@@ -16,6 +18,8 @@ import { fetchWithAuth } from "@/lib/apiClient";
 import { subscribeDocumentsChanged } from "@/lib/documentEvents";
 
 export interface SyncedFolder {
+  /** Who keeps the folder: a GitHub source, or the person's Google Drive. */
+  kind: "github" | "drive";
   /** Folder name the source writes into, e.g. `docs`. */
   prefix: string;
   projectId: string;
@@ -28,6 +32,7 @@ function toSynced(raw: unknown): SyncedFolder | null {
   const r = raw as Record<string, unknown>;
   if (typeof r.prefix !== "string" || !r.prefix) return null;
   return {
+    kind: r.kind === "drive" ? "drive" : "github",
     prefix: r.prefix,
     projectId: typeof r.projectId === "string" ? r.projectId : "",
     projectName: typeof r.projectName === "string" ? r.projectName : "",

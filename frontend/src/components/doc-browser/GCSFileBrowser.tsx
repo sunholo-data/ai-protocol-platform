@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { DocumentPreview } from "@/components/document/DocumentPreview";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 // Files we can render a hover preview for (PDF page 1 or an image).
 const PREVIEWABLE_EXT = /\.(pdf|png|jpe?g|gif|webp|bmp|tiff?)$/i;
@@ -112,14 +113,18 @@ export function GCSFileBrowser({ bucket, rootPath = "", onPick }: GCSFileBrowser
             setPrefix(newPrefix);
           }}
           aria-label={`Back from ${segments[segments.length - 1] || "(root)"}`}
-          className="flex items-center gap-1 px-1 py-0.5 text-left font-mono text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+          className="flex items-center gap-1 px-1 py-0.5 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
         >
           <span aria-hidden="true">←</span> {segments[segments.length - 1] || "(root)"}
         </button>
       )}
 
       {loading && (
-        <div className="px-1 py-2 text-muted-foreground">Loading…</div>
+        <div role="status" aria-label="Loading files" className="space-y-1.5 px-1 py-2">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
+        </div>
       )}
 
       {!loading && error && (
@@ -150,7 +155,7 @@ export function GCSFileBrowser({ bucket, rootPath = "", onPick }: GCSFileBrowser
                   onClick={() => setPrefix(entry.name)}
                   className="flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-foreground hover:bg-muted/50"
                 >
-                  <FolderIcon /> <span className="min-w-0 truncate">{display.replace(/\/$/, "")}</span>
+                  <FolderIcon /> <span className="min-w-0 truncate" title={display.replace(/\/$/, "")}>{display.replace(/\/$/, "")}</span>
                 </button>
               </li>
             );
@@ -161,7 +166,7 @@ export function GCSFileBrowser({ bucket, rootPath = "", onPick }: GCSFileBrowser
               onClick={() => onPick(bucket, entry.name, display)}
               className="flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-foreground hover:bg-muted/50"
             >
-              <FileIcon /> <span className="min-w-0 truncate">{display}</span>
+              <FileIcon /> <span className="min-w-0 truncate" title={display}>{display}</span>
             </button>
           );
           return (
@@ -182,14 +187,16 @@ export function GCSFileBrowser({ bucket, rootPath = "", onPick }: GCSFileBrowser
       </ul>
 
       {!loading && !error && nextToken && (
-        <button
-          type="button"
+        <Button
+          variant="link"
+          size="sm"
           onClick={() => fetchPage(prefix, nextToken, true)}
-          disabled={loadingMore}
-          className="mt-1 rounded px-1 py-1 text-left text-[11px] font-medium text-primary hover:bg-muted/50 disabled:opacity-60"
+          pending={loadingMore}
+          pendingLabel="Loading…"
+          className="mt-1 h-auto self-start rounded px-1 py-1"
         >
-          {loadingMore ? "Loading…" : "Load more"}
-        </button>
+          Load more
+        </Button>
       )}
     </div>
   );

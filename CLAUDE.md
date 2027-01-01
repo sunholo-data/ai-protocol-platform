@@ -30,6 +30,10 @@ export and inspect binary assets as well as text.
 - Backend: `cd backend && uv sync --dev --extra lint`, then `make dev`.
 - Frontend: `cd frontend && npm ci`, then `npm run dev`.
 - Local workshop: `make dev-local`; see WORKSHOP.md.
+- Testing a branch locally: `make dev-local` seeds every skill template and the
+  `mcp_servers` catalog into its in-memory Firestore, so never write to a shared
+  env's Firestore to try a new skill or MCP server. `LOCAL_MODE_USER_EMAIL`
+  shows domain-gated skills. See WORKSHOP.md, "Building a feature locally".
 - Backend validation: `cd backend && make lint && make test-fast`.
 - Frontend validation: `cd frontend && npm run quality:check`.
 - Dependency policy: `make security-check`.

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import { WorkspaceShell } from "../WorkspaceShell";
 
@@ -52,5 +52,20 @@ describe("WorkspaceShell", () => {
     const divider = screen.getByRole("separator");
     expect(divider).toHaveAttribute("aria-valuemin", "0.15");
     expect(divider).toHaveAttribute("aria-valuemax", "0.75");
+  });
+});
+
+describe("WorkspaceShell divider keyboard", () => {
+  it("arrows and Home/End resize from the keyboard, within the limits", () => {
+    const onFractionChange = vi.fn();
+    render(<WorkspaceShell chat={<div />} workbench={<div />} onFractionChange={onFractionChange} />);
+    const divider = screen.getByRole("separator", { name: "Resize chat and workspace" });
+    expect(divider).toHaveAttribute("tabindex", "0");
+    fireEvent.keyDown(divider, { key: "ArrowRight" });
+    expect(onFractionChange).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(divider, { key: "End" });
+    fireEvent.keyDown(divider, { key: "Home" });
+    const values = onFractionChange.mock.calls.map(([v]) => v as number);
+    expect(values[2]).toBeLessThan(values[1]);
   });
 });

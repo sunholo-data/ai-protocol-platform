@@ -169,7 +169,7 @@ Some skills are set up to search *each user's own* searchable folders, either th
 
 This is safe on a skill the whole team uses. Everyone reaches only the folders they made searchable themselves, never anyone else's.
 
-**Skill owners:** in Skill Studio, tick **Search knowledge bases**, then **Each user's own searchable folders**. You can also pick specific shared folders from the same list.
+**Skill owners:** in Skill Studio, tick the tool that searches knowledge bases (if your workspace offers it), then **Each user's own searchable folders**. You can also pick specific shared folders from the same list.
 
 ![The panel says: Nothing to add: Research Desk already searches your own searchable folders, including ‘Project Phoenix’. Just ask it.](img/folders/24-my-folders-covered.png "Nothing to do: just ask.")
 ![Skill Studio’s Knowledge bases this skill searches box, with Each user’s own searchable folders ticked above the list of Market research and Project Phoenix.](img/skills/08-studio-knowledge-bases.png "The Skill Studio setting.")

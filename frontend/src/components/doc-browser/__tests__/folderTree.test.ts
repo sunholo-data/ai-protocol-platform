@@ -84,7 +84,7 @@ describe("buildFolderTree", () => {
 });
 
 describe("syncedSourceFor", () => {
-  const src = { prefix: "client/docs", projectId: "p1", projectName: "AIPLA", repo: "example-org/app" };
+  const src = { kind: "github" as const, prefix: "client/docs", projectId: "p1", projectName: "Alpha", repo: "example-org/app" };
 
   it("matches the synced folder, anything under it and anything above it", () => {
     for (const name of ["client/docs", "Client/Docs", "client/docs/a/b", "client"]) {

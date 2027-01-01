@@ -22,10 +22,13 @@ import {
   useMoveDocument,
 } from "./folderActions";
 import { MoveFeedback } from "./MoveFeedback";
+import { DriveDropQuestion, mirroredDriveFolder } from "./DriveSaveRowBits";
+import { fetchDriveSaveOptions, type DriveFolderChoice } from "@/lib/driveSave";
 import { AddToSkillPanel, SearchAccessPanel } from "./FolderSearchPanels";
 import { createProjectWithFreeName } from "@/hooks/useProjects";
 import { navigateTo, useOptionalRouter } from "@/lib/useOptionalRouter";
 import { useConfirm } from "@/components/ui/confirm";
+import { Spinner } from "@/components/ui/spinner";
 
 interface DocListFolderProps {
   folder: Folder;
@@ -51,6 +54,8 @@ interface DocListFolderProps {
   defaultOpen?: boolean;
   /** Subfolders, listed above this folder's own documents when it is open. */
   children?: ReactNode;
+  /** Shown first when open, above the subfolders (the Drive folder's "Add from Google Drive"). */
+  leading?: ReactNode;
   /** The GitHub source this folder belongs to (is, is inside, or contains) — it can't be renamed. */
   syncedBy?: SyncedFolder | null;
   /** Projects this folder (with its subfolders) is already in. */
@@ -87,6 +92,7 @@ export function DocListFolder({
   label,
   defaultOpen = false,
   children,
+  leading,
   syncedBy = null,
   projects = [],
 }: DocListFolderProps) {
@@ -119,6 +125,8 @@ export function DocListFolder({
   const [dragOver, setDragOver] = useState(false);
   const move = useMoveDocument();
   const canManage = !folder.system;
+  // A document saved to Drive, dropped into the Google Drive mirror: also move its Drive file?
+  const [driveAsk, setDriveAsk] = useState<{ docId: string; target: DriveFolderChoice; viewUrl?: string } | null>(null);
 
   useEffect(() => {
     if (editing) {
@@ -256,7 +264,18 @@ export function DocListFolder({
     if (!dragged) return;
     e.preventDefault();
     if (dragged.folderId === folder.id) return; // dropped back where it came from
-    void move.move(dragged.id, folder.id);
+    void moveThenAskDrive(dragged.id, !!dragged.savedToDrive);
+  }
+
+  async function moveThenAskDrive(docId: string, savedToDrive: boolean) {
+    setDriveAsk(null);
+    const moved = await move.move(docId, folder.id);
+    if (!moved || !savedToDrive || !/^google drive(\/|$)/i.test(folder.name.trim())) return;
+    // Only ask when this folder mirrors a Drive folder the file can go to.
+    const options = await fetchDriveSaveOptions(docId);
+    if (!options.ok) return;
+    const target = mirroredDriveFolder(folder.name, options.options.folders);
+    if (target && !target.current) setDriveAsk({ docId, target, viewUrl: options.options.driveSave?.viewUrl });
   }
 
   const moveTargets = folders.filter((f) => !f.system);
@@ -286,7 +305,12 @@ export function DocListFolder({
               }}
               className="min-w-0 flex-1 rounded border bg-background px-1.5 py-0.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-60"
             />
-            <span id={`${nameId}-hint`} className="shrink-0 text-[11px] text-muted-foreground">
+            <span
+              id={`${nameId}-hint`}
+              className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground"
+              role={renaming ? "status" : undefined}
+            >
+              {renaming && <Spinner size="xs" />}
               {renaming ? "Saving…" : "Enter ↵ / Esc"}
             </span>
           </div>
@@ -351,7 +375,7 @@ export function DocListFolder({
             <DropdownMenu.Trigger
               aria-label="Folder actions"
               aria-describedby={nameId}
-              className="ml-0.5 shrink-0 rounded px-1 py-0.5 text-xs text-muted-foreground opacity-0 hover:bg-accent focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover/folder:opacity-100 data-[state=open]:opacity-100"
+              className="ml-0.5 shrink-0 rounded px-1 py-0.5 text-xs text-muted-foreground opacity-0 hover:bg-accent focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover/folder:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
             >
               ⋯
             </DropdownMenu.Trigger>
@@ -474,9 +498,19 @@ export function DocListFolder({
       )}
 
       <MoveFeedback state={move} />
+      {driveAsk && (
+        <DriveDropQuestion
+          key={driveAsk.docId}
+          docId={driveAsk.docId}
+          target={driveAsk.target}
+          viewUrl={driveAsk.viewUrl}
+          onDone={() => setDriveAsk(null)}
+        />
+      )}
 
       {open && (
         <div className="ml-5 mt-0.5 space-y-0.5">
+          {leading}
           {children}
           {documents.length === 0 &&
             (!isActive && folder.docCount > 0 ? (

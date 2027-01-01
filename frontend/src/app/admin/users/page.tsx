@@ -15,6 +15,7 @@ import { fetchWithAuth } from "@/lib/apiClient";
 import { SignInRequired } from "@/components/chat/SignInRequired";
 import { useConfirm } from "@/components/ui/confirm";
 import { PageLoading } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 
 type UserGroups = { email: string; uid: string; group_tags: string[] };
 type ProvenancedTag = { tag: string; provenances: string[] };
@@ -174,6 +175,7 @@ export default function UsersPage() {
         <input
           type="email"
           className="flex-1 rounded-md border px-3 py-2 text-sm"
+          aria-label="User email"
           placeholder="user@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -219,6 +221,7 @@ export default function UsersPage() {
           <div className="flex gap-2">
             <input
               className="flex-1 rounded-md border px-3 py-2 text-sm"
+              aria-label="Add a tag"
               placeholder="Add a tag (e.g. finance-team, aitana-admin)"
               value={newTag}
               disabled={busy}
@@ -230,25 +233,29 @@ export default function UsersPage() {
                 }
               }}
             />
-            <button
+            <Button
               onClick={grant}
-              disabled={busy || !newTag.trim()}
-              className="rounded-md border px-3 py-2 text-sm hover:bg-muted/40 disabled:opacity-50"
+              disabled={!newTag.trim()}
+              pending={busy}
+              pendingLabel="Saving…"
+              className="px-3 font-normal"
             >
-              {busy ? "Saving…" : "Grant"}
-            </button>
+              Grant
+            </Button>
           </div>
 
           {notice && <p className="mt-2 text-xs text-muted-foreground">{notice}</p>}
 
           <div className="mt-4 border-t pt-3">
-            <button
+            <Button
+              size="sm"
               onClick={checkAccess}
-              disabled={accessBusy}
-              className="rounded-md border px-3 py-1.5 text-xs hover:bg-muted/40 disabled:opacity-50"
+              pending={accessBusy}
+              pendingLabel="Computing…"
+              className="font-normal"
             >
-              {accessBusy ? "Computing…" : "Show effective access"}
-            </button>
+              Show effective access
+            </Button>
             {access && (
               <div className="mt-3">
                 <h2 className="mb-1 text-xs font-medium uppercase text-muted-foreground">

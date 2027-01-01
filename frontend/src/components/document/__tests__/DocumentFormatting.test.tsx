@@ -45,11 +45,30 @@ describe("DocumentFormatting", () => {
     expect(screen.getByRole("option", { name: /Plain/ })).toBeInTheDocument();
   });
 
+  it("names the template picker by its visible label", async () => {
+    await renderPanel();
+    expect(screen.getByRole("combobox", { name: "Copy look from" })).toBeInTheDocument();
+  });
+
+  it("marks Apply busy with a visible 'Applying…' while the restyle runs", async () => {
+    await renderPanel();
+    let resolve!: (r: Response) => void;
+    mockFetch.mockReturnValue(new Promise<Response>((r) => (resolve = r)));
+
+    await userEvent.click(screen.getByRole("button", { name: /apply formatting/i }));
+
+    const pending = screen.getByRole("button", { name: "Applying…" });
+    expect(pending).toBeDisabled();
+    expect(pending).toHaveAttribute("aria-busy", "true");
+    resolve(reply(200));
+    expect(await screen.findByRole("button", { name: /apply formatting/i })).toBeEnabled();
+  });
+
   it("sends the template by NAME, never a doc-id", async () => {
     await renderPanel();
     mockFetch.mockResolvedValue(reply(200));
 
-    await userEvent.selectOptions(screen.getByLabelText("Template"), "Acme letterhead.docx");
+    await userEvent.selectOptions(screen.getByLabelText("Copy look from"), "Acme letterhead.docx");
     await userEvent.click(screen.getByRole("button", { name: /apply formatting/i }));
 
     await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
@@ -64,7 +83,7 @@ describe("DocumentFormatting", () => {
     await renderPanel();
     mockFetch.mockResolvedValue(reply(200));
 
-    await userEvent.selectOptions(screen.getByLabelText("Template"), "Report.docx");
+    await userEvent.selectOptions(screen.getByLabelText("Copy look from"), "Report.docx");
     await userEvent.click(screen.getByRole("button", { name: /apply formatting/i }));
 
     await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
@@ -77,7 +96,7 @@ describe("DocumentFormatting", () => {
     expect(screen.getByLabelText("Table look")).toBeDisabled();
     expect(screen.getByLabelText("Page setup section")).toBeDisabled();
 
-    await userEvent.selectOptions(screen.getByLabelText("Template"), "Report.docx");
+    await userEvent.selectOptions(screen.getByLabelText("Copy look from"), "Report.docx");
 
     expect(screen.getByLabelText("Table look")).toBeEnabled();
     expect(screen.getByLabelText("Page setup section")).toBeEnabled();
@@ -87,7 +106,7 @@ describe("DocumentFormatting", () => {
     await renderPanel();
     mockFetch.mockResolvedValue(reply(200));
 
-    await userEvent.selectOptions(screen.getByLabelText("Template"), "Report.docx");
+    await userEvent.selectOptions(screen.getByLabelText("Copy look from"), "Report.docx");
     await userEvent.type(screen.getByLabelText("Table look"), "Table Grid");
     await userEvent.type(screen.getByLabelText("Page setup section"), "2");
     await userEvent.click(screen.getByRole("button", { name: /apply formatting/i }));
@@ -148,12 +167,12 @@ describe("DocumentFormatting", () => {
     const file = new File(["x"], "New letterhead.docx", {
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     });
-    await userEvent.upload(screen.getByLabelText("Upload a template"), file);
+    await userEvent.upload(screen.getByLabelText(/upload a template/i), file);
 
     await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
     expect(mockFetch.mock.calls[1][0]).toBe("/api/proxy/api/documents/upload");
     await waitFor(() =>
-      expect((screen.getByLabelText("Template") as HTMLSelectElement).value).toBe("New letterhead.docx"),
+      expect((screen.getByLabelText("Copy look from") as HTMLSelectElement).value).toBe("New letterhead.docx"),
     );
   });
 
@@ -162,7 +181,7 @@ describe("DocumentFormatting", () => {
     mockFetch.mockResolvedValue(reply(403));
 
     const file = new File(["x"], "t.docx");
-    await userEvent.upload(screen.getByLabelText("Upload a template"), file);
+    await userEvent.upload(screen.getByLabelText(/upload a template/i), file);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("403");
   });
@@ -193,7 +212,7 @@ describe("DocumentFormatting — what this document is styled from", () => {
       />,
     );
     await screen.findByRole("option", { name: "Acme letterhead.docx" });
-    expect(screen.getByLabelText("Template")).toHaveValue("Acme letterhead.docx");
+    expect(screen.getByLabelText("Copy look from")).toHaveValue("Acme letterhead.docx");
   });
 
   it("says which template is applied, and how much of it carried", async () => {
@@ -249,7 +268,7 @@ describe("DocumentFormatting — what this document is styled from", () => {
       reply(200, { templateUsed: "Acme letterhead.docx", referenceDocApplied: true, templatePartsCarried: 12 }),
     );
 
-    await userEvent.selectOptions(screen.getByLabelText("Template"), "Acme letterhead.docx");
+    await userEvent.selectOptions(screen.getByLabelText("Copy look from"), "Acme letterhead.docx");
     await userEvent.click(screen.getByRole("button", { name: /apply formatting/i }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(/Applied Acme letterhead\.docx.*12 parts carried/);
@@ -262,7 +281,7 @@ describe("DocumentFormatting — what this document is styled from", () => {
       reply(200, { templateUsed: "Broken.docx", referenceDocApplied: false, templatePartsCarried: 0 }),
     );
 
-    await userEvent.selectOptions(screen.getByLabelText("Template"), "Acme letterhead.docx");
+    await userEvent.selectOptions(screen.getByLabelText("Copy look from"), "Acme letterhead.docx");
     await userEvent.click(screen.getByRole("button", { name: /apply formatting/i }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(/Broken\.docx did not apply/);

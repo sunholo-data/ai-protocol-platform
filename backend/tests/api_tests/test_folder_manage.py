@@ -104,9 +104,9 @@ def test_rename_moves_the_subfolders_with_it(client):
         {"id": "f4", "name": "docs-old"},
         {"id": "f5", "name": "other/docs"},
     ]
-    resp, one, many = _rename_folder(client, folder, {"name": "aipla"}, others=others)
-    assert resp.status_code == 200 and resp.json()["name"] == "aipla"
-    many.assert_called_once_with("mark", {"f1": "aipla", "f2": "aipla/design", "f3": "aipla/design/v1"})
+    resp, one, many = _rename_folder(client, folder, {"name": "alpha"}, others=others)
+    assert resp.status_code == 200 and resp.json()["name"] == "alpha"
+    many.assert_called_once_with("mark", {"f1": "alpha", "f2": "alpha/design", "f3": "alpha/design/v1"})
     one.assert_not_called()
 
 
@@ -138,7 +138,7 @@ def test_rename_to_the_same_name_writes_nothing(client):
     many.assert_not_called()
 
 
-SYNCED = {"prefix": "docs", "projectId": "p1", "projectName": "AIPLA", "repo": "example-org/app", "sourceId": "s1"}
+SYNCED = {"prefix": "docs", "projectId": "p1", "projectName": "Alpha", "repo": "example-org/app", "sourceId": "s1"}
 
 
 @pytest.mark.parametrize("name", ["docs", "DOCS/design", "docs/design/v1"])
@@ -148,7 +148,7 @@ def test_a_github_synced_folder_cannot_be_renamed(client, name):
     assert resp.status_code == 409
     detail = resp.json()["detail"]
     assert detail["code"] == "FOLDER_SYNCED" and detail["projectId"] == "p1"
-    assert "AIPLA" in detail["message"] and "example-org/app" in detail["message"]
+    assert "Alpha" in detail["message"] and "example-org/app" in detail["message"]
     one.assert_not_called()
     many.assert_not_called()
 
@@ -161,7 +161,7 @@ def test_a_folder_above_a_synced_folder_cannot_be_renamed(client):
 
 
 def test_unrelated_folders_still_rename_beside_a_synced_one(client):
-    for name in ("docs-old", "other/docs", "aipla"):
+    for name in ("docs-old", "other/docs", "alpha"):
         folder = {"id": "f1", "name": name, "userId": "mark"}
         resp, *_ = _rename_folder(client, folder, {"name": "renamed"}, synced=[SYNCED])
         assert resp.status_code == 200, name

@@ -115,8 +115,8 @@ export interface UseResizableWorkspaceRatio {
  * ratio (initialised from sessionStorage with a per-skill default
  * fallback) plus a setter that persists on call.
  *
- * Ported from CPH UNI's AIPLA fork 2026-06-11. Storage prefix changed
- * from `aipla.workspaceRatio:` to `aitana.workspaceRatio:` so the two
+ * Ported from education fork 2026-06-11. Storage prefix changed
+ * from `<fork>.workspaceRatio:` to `aitana.workspaceRatio:` so the two
  * apps don't clobber each other if a developer flips between them on
  * the same origin.
  *

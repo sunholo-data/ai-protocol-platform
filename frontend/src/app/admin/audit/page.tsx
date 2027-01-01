@@ -14,7 +14,7 @@ import { SignInRequired } from "@/components/chat/SignInRequired";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAdminScope } from "@/hooks/useAdminScope";
 import { fetchWithAuth } from "@/lib/apiClient";
-import { PageLoading } from "@/components/ui/skeleton";
+import { PageLoading, Skeleton } from "@/components/ui/skeleton";
 import { useFormat, type Formatter } from "@/i18n";
 
 interface AuditEntry {
@@ -102,7 +102,13 @@ export default function AuditPage() {
         <p className="text-sm text-muted-foreground">Every admin change: who, what, when.</p>
       </header>
 
-      {state.kind === "loading" && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {state.kind === "loading" && (
+        <div role="status" aria-label="Loading the audit trail" className="space-y-2">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-10 w-full" />
+          ))}
+        </div>
+      )}
 
       {state.kind === "error" && (
         <div className="rounded border border-destructive/40 bg-destructive/5 px-3 py-2">

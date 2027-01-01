@@ -1,0 +1,14 @@
+{
+  "UploadErrors": {
+    "dismiss": "Dismiss",
+    "dismissFor": "Dismiss error for {filename}"
+  },
+  "DocumentViewer": {
+    "legacyDocNote": "Read from an older Word format (.doc). Check tables and tracked changes against the original file."
+  },
+  "ProjectDocumentRow": {
+    "unreadable": "Couldn't read — retry or re-upload",
+    "noText": "No readable text extracted",
+    "retryTitle": "Retry reading this document"
+  }
+}

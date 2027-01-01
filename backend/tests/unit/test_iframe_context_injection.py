@@ -131,7 +131,7 @@ def test_block_contains_positive_usage_guidance():
     Defensive-only framing (security note alone) causes models to treat
     the block as inert background. The positive guidance ensures the
     model references the injected state when it's relevant — regression
-    for the CPH Uni AIPLA fork issue where models asked students to
+    for the education fork issue where models asked students to
     re-supply values already in context (item #29 upstream feedback).
     """
     state = {"mcp_app_context.app.state": {"structuredContent": {"x": 1}}}

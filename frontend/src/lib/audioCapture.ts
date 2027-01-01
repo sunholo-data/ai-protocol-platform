@@ -1,4 +1,4 @@
-/** Browser microphone capture ported from AIPLA. AudioContext performs resampling;
+/** Browser microphone capture ported from the education fork. AudioContext performs resampling;
  * the worklet emits PCM, packaged as a mono WAV for one-shot dictation. */
 
 export interface RecordingResult {

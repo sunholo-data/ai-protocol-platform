@@ -22,13 +22,16 @@
 #   1 — findings, security-floor failures, or scan errors remain
 #   2 — script setup error (missing tool, malformed lockfile, etc.)
 #
-# Explicit exception (see UPGRADING.md#dependency-security):
+# Explicit exceptions (see UPGRADING.md#dependency-security):
 #   PYSEC-2026-4066 (LiteLLM / CVE-2026-84377) and GHSA-g5ff-637f-6q2m
 #   (LiteLLM /utils/transform_request file read) affect its proxy service.
 #   This platform runs the SDK, not that proxy; preserve #78's reviewed pin.
+#   CVE-2026-137940 (Pillow / GHSA-rr9w-vmjp-9cg9) is a crash in ImageMath
+#   integer division. Nothing here uses ImageMath, and 13.0.0 is the latest
+#   release, with no fix. TEMPORARY: remove once a fixed Pillow is released.
 # No Starlette exception: upstream already locks the patched 1.x line.
-# No OpenTelemetry exception: the coordinated ADK 2 / OTel 1.45.1 upgrade
-# resolves its advisory; keep it visible if a fork regresses the lockfile.
+# No OpenTelemetry exception: the coordinated ADK 2 / OTel 1.45.x upgrade
+# resolves its advisories; keep it visible if a fork regresses the lockfile.
 #
 set -euo pipefail
 
@@ -73,7 +76,7 @@ audit_python() {
   echo
   echo "${C_BOLD}[$label] pip-audit (uv export --frozen --no-dev, OSV)${C_RESET}"
   # --no-emit-project drops the local "-e ." line which pip-audit can't hash.
-  # --ignore-vuln: only the LiteLLM proxy-only advisories documented above.
+  # --ignore-vuln: only the exceptions documented at the top of this file.
   if (cd "$dir" && requirements="$(mktemp)" && trap 'rm -f "$requirements"' EXIT && \
       uv export --frozen --no-dev --no-emit-project --output-file "$requirements" >/dev/null && \
       uvx pip-audit \
@@ -82,6 +85,7 @@ audit_python() {
        --strict \
        --ignore-vuln PYSEC-2026-4066 \
        --ignore-vuln GHSA-g5ff-637f-6q2m \
+       --ignore-vuln CVE-2026-137940 \
        --vulnerability-service osv); then
     echo "${C_GREEN}PASS${C_RESET} $label"
   else

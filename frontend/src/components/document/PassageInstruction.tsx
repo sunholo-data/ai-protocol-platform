@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { reportDocumentAction, type DocumentActivitySink } from "@/lib/documentActivity";
 import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
 
 interface PassageInstructionProps {
   docId: string;
@@ -249,14 +250,17 @@ export function PassageInstruction({ docId, containerRef, onChanged, activitySin
           aria-label="What should change about this passage"
           className="min-w-0 flex-1 rounded border bg-background px-2 py-1 text-xs disabled:opacity-60"
         />
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="sm"
           onClick={() => void submit()}
-          disabled={busy || !instruction.trim()}
-          className="shrink-0 rounded bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+          disabled={!instruction.trim()}
+          pending={busy}
+          pendingLabel="Rewriting…"
+          className="h-auto gap-1.5 rounded px-2.5 py-1"
         >
-          {busy ? "Rewriting…" : "Rewrite"}
-        </button>
+          Rewrite
+        </Button>
       </div>
 
       {(busy || done || error) && (
@@ -264,7 +268,9 @@ export function PassageInstruction({ docId, containerRef, onChanged, activitySin
           {busy && (
             <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground" role="status" aria-live="polite">
               <Spinner size="xs" />
-              <span className="min-w-0 flex-1 truncate">{stage ?? "Rewriting just this passage…"}</span>
+              <span className="min-w-0 flex-1 truncate" title={stage ?? "Rewriting just this passage…"}>
+                {stage ?? "Rewriting just this passage…"}
+              </span>
               {elapsed > 2 && <span className="shrink-0 tabular-nums opacity-70">{elapsed}s</span>}
             </p>
           )}

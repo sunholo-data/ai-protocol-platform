@@ -92,7 +92,7 @@ export function SkillNotFound({ slug }: SkillNotFoundProps) {
         </button>
         <Link
           href="/"
-          className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+          className="font-mono text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
         >
           ← Back to homepage
         </Link>

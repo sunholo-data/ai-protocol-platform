@@ -27,7 +27,7 @@ def _body() -> dict:
         "sourceFormat": "pdf",
         "blocks": [
             {"type": "text", "text": "FINANCIAL POWER PURCHASE AGREEMENT", "style": "Normal", "level": 0},
-            {"type": "text", "text": "as Seller, and EDP, S.A.", "style": "Normal", "level": 0},
+            {"type": "text", "text": "as Seller, and Orion, S.A.", "style": "Normal", "level": 0},
         ],
     }
 

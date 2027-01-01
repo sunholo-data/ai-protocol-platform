@@ -14,7 +14,7 @@ values move into deploy config. These are not cosmetic — each one below is a
 live misconfiguration in any fork that inherits it:
 
   AUTH_OPERATOR_DOMAINS  a fork enabling AUTH_REQUIRE_KNOWN_DOMAIN would admit
-                         *our* domain as its operators (AIPLA #42)
+                         *our* domain as its operators (fork feedback #42)
   bq _DATA_PROJECT       CLI queries aimed at a BigQuery project the fork
                          cannot read, with a confusing permission error
 """

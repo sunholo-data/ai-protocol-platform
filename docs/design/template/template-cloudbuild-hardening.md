@@ -7,7 +7,7 @@
 **Dependencies**: None  
 **Created**: 2026-05-21  
 **Last Updated**: 2026-06-05  
-**Source items**: #5 #6 #7 #8 #13 #14 (CPH Uni AIPLA upstream feedback); G37 (gde-ap-agent fork, 2026-06-03 — mcp-sandbox auto-deploy gap)
+**Source items**: #5 #6 #7 #8 #13 #14 (education-fork upstream feedback); G37 (gde-ap-agent fork, 2026-06-03 — mcp-sandbox auto-deploy gap)
 
 ## Implementation Status (audit 2026-06-05)
 

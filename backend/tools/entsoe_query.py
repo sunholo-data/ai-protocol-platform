@@ -15,7 +15,7 @@ originally assumed a single `day_ahead_prices` table that does NOT exist):
   * Single-zone / country-aggregate markets use one `data_<country>` table with
     a single `day_ahead_price` column (data_france, data_germany, data_spain, …).
   * ALL tables key time on separate INTEGER columns: `year`, `month`, `day`,
-    `hour` (hour 0-23, UTC) — there is no TIMESTAMP column. Some country tables
+    `hour` (hour 0-23, Central European market time — see `_MARKET_TZ`) — there is no TIMESTAMP column. Some country tables
     (e.g. data_france) carry 4 sub-hourly (15-min) prices under the SAME `hour`
     with no minute column, so the query averages to one price per hour.
 
@@ -44,10 +44,13 @@ never transcribed by the model. See docs/design/v6.12.0/market-prices-workspace.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
 
 if TYPE_CHECKING:
     pass
@@ -73,6 +76,19 @@ log = logging.getLogger(__name__)
 # env var, which silently broke the day-ahead-prices tool.
 _ENTSOE_PROJECT = os.environ.get("ENTSOE_PROJECT", "")
 _ENTSOE_DATASET = os.environ.get("ENTSOE_DATASET", "entsoe")
+
+# Every table keeps the day-ahead MARKET clock (CET/CEST), whatever the country:
+# Finland and Portugal skip 02:00 in March too, not their own local hour. Checked
+# 2026-12-29 against Energinet's official prices (DK1, DK2, SE3, SE4 match hour
+# for hour) and against solar output for the rest. These hours used to be
+# labelled UTC, which put every price one hour out in winter and two in summer.
+_MARKET_TZ_NAME = "Europe/Brussels"
+_MARKET_TZ = ZoneInfo(_MARKET_TZ_NAME)
+
+# Known faults in this deployment's price feed. Optional and deployment-owned:
+# the template ships no file. `{"notes": [{"zones": ["DE"], "from": "2025-10-11",
+# "to": null, "message": "..."}]}`; delete an entry once the feed is corrected.
+_FEED_NOTES_PATH = Path(__file__).resolve().parents[1] / "config" / "entsoe_feed_notes.json"
 
 # Sanity cap on row count returned to the agent. 7 days * 24 hours = 168 rows
 # already covers typical demo queries; cap at 1000 so a "last 30 days" call
@@ -291,7 +307,7 @@ def _needs_input(
             name="start_date",
             type="date",
             label="Start date",
-            help="First day to include (UTC, inclusive).",
+            help="First day to include (Central European time).",
             default=start_date.strip() or start_default,
             required=True,
         ),
@@ -299,7 +315,7 @@ def _needs_input(
             name="end_date",
             type="date",
             label="End date",
-            help="Last day to include (UTC, inclusive).",
+            help="Last day to include (Central European time).",
             default=end_date.strip() or end_default,
             required=True,
         ),
@@ -313,6 +329,38 @@ def _needs_input(
         context={"tool": "entsoe_day_ahead_prices"},
     )
     return make_elicitation_result(envelope, tool_context=tool_context)
+
+
+def _market_ts(year: int, month: int, day: int, hour: int) -> str | None:
+    """Market-clock columns → ISO timestamp with its real offset.
+
+    ``None`` for the hour the clocks skip in March: it never happened, but some
+    tables fill it with a copy of the 01:00 price. In October the source keeps
+    one row for the repeated 02:00 hour; it is stamped as the first of the two.
+    """
+    local = datetime(year, month, day, hour, tzinfo=_MARKET_TZ)
+    if local.astimezone(UTC).astimezone(_MARKET_TZ).hour != hour:
+        return None
+    return local.isoformat()
+
+
+def _feed_warning(bidding_zone: str, start_date: str, end_date: str) -> str | None:
+    """The known-fault message(s) for this zone and date range, if any."""
+    try:
+        notes = json.loads(_FEED_NOTES_PATH.read_text(encoding="utf-8"))["notes"]
+        hits = [
+            str(n["message"])
+            for n in notes
+            if bidding_zone in n["zones"]
+            and end_date >= (n.get("from") or "")
+            and (not n.get("to") or start_date <= n["to"])
+        ]
+    except FileNotFoundError:
+        return None
+    except (ValueError, KeyError, TypeError) as exc:
+        log.error("entsoe_day_ahead_prices: unreadable feed notes %s: %s", _FEED_NOTES_PATH.name, exc)
+        return None
+    return " ".join(hits) or None
 
 
 def _source_uri(table: str, bidding_zone: str, start_date: str, end_date: str) -> str:
@@ -359,20 +407,24 @@ async def entsoe_day_ahead_prices(
             "IT_SARD"; country-level: "FR", "DE" (or "DE_LU"), "ES", "NL", "BE",
             "AT", "PT", "IE", "FI", "PL", "CH", … — or a market name ("France",
             "West Denmark"). Case-insensitive. Omit if the user hasn't said.
-        start_date: ISO date `YYYY-MM-DD` (inclusive, UTC). Omit if unknown.
-        end_date: ISO date `YYYY-MM-DD` (inclusive, UTC). Must be >= start.
+        start_date: ISO date `YYYY-MM-DD` (inclusive, a CET/CEST market day). Omit if unknown.
+        end_date: ISO date `YYYY-MM-DD` (inclusive, a CET/CEST market day). Must be >= start.
             Omit if unknown.
 
     Returns:
         On success:
             {
-              "rows": [{"ts": "2026-06-01T00:00:00+00:00", "price_eur_mwh": 42.5}, ...],
+              "rows": [{"ts": "2026-06-01T00:00:00+02:00", "price_eur_mwh": 42.5}, ...],
+              "time_zone": "Europe/Brussels",  # CET/CEST; quote hours in this
               "row_count": <int>,
               "source_uri": "bq://...",
               "bidding_zone": "DK1",
               "start_date": "...",
-              "end_date": "..."
+              "end_date": "...",
+              "warning": "..."  # only when these prices are known to be faulty
             }
+            If `warning` is present, tell the user before quoting any figure, and
+            don't base a calculation or recommendation on the prices without it.
         When a required value is missing:
             {"needs_input": true, "elicitation": {...}} — a form is now on the
             user's screen. Say briefly that you've asked for the details and
@@ -532,22 +584,20 @@ async def entsoe_day_ahead_prices(
         }
 
     serialised = [
-        {
-            # Reconstruct a UTC ISO timestamp from the split INT columns (hour 0-23).
-            "ts": (
-                f"{int(row['year']):04d}-{int(row['month']):02d}-{int(row['day']):02d}"
-                f"T{int(row['hour']):02d}:00:00+00:00"
-            ),
-            "price_eur_mwh": float(row["price"]) if row["price"] is not None else None,
-        }
+        {"ts": ts, "price_eur_mwh": float(row["price"]) if row["price"] is not None else None}
         for row in rows
+        if (ts := _market_ts(int(row["year"]), int(row["month"]), int(row["day"]), int(row["hour"])))
     ]
 
-    return {
+    result = {
         "rows": serialised,
+        "time_zone": _MARKET_TZ_NAME,
         "row_count": len(serialised),
         "source_uri": source_uri,
         "bidding_zone": bidding_zone,
         "start_date": start_date,
         "end_date": end_date,
     }
+    if warning := _feed_warning(bidding_zone, start_date, end_date):
+        result["warning"] = warning
+    return result

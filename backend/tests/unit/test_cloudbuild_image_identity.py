@@ -1,6 +1,6 @@
 """Every build must have an immutable identity, and deploys must pin by digest.
 
-v6.20.0, AIPLA #47. Before this, images were tagged `:${BRANCH_NAME}` and
+v6.20.0, fork feedback #47. Before this, images were tagged `:${BRANCH_NAME}` and
 deployed by that same tag. Two consequences, both invisible until they bite:
 
   * `:prod` is repushed on every prod deploy, so it names "whatever shipped

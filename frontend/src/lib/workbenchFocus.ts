@@ -49,6 +49,27 @@ export function nextFocusedResult(currentIds: readonly string[], seen: Set<strin
 }
 
 /**
+ * Release the latch for results an agent turn has changed since this last
+ * looked, so the change takes the stage like an arrival does. A blink keeps
+ * its `updatedAt` (only a turn moves it), so it still cannot steal focus.
+ *
+ * @param entries     Current results with the time a turn last changed each.
+ * @param lastUpdated Each result's `updatedAt` when last looked at. **Mutated.**
+ * @param seen        The `nextFocusedResult` latch. **Mutated**: changed ids leave it.
+ */
+export function releaseUpdatedResults(
+  entries: readonly { surfaceId: string; updatedAt: number }[],
+  lastUpdated: Map<string, number>,
+  seen: Set<string>,
+): void {
+  for (const { surfaceId, updatedAt } of entries) {
+    const before = lastUpdated.get(surfaceId);
+    if (before !== undefined && updatedAt > before) seen.delete(surfaceId);
+    lastUpdated.set(surfaceId, updatedAt);
+  }
+}
+
+/**
  * Release the auto-focus latch for a result the user explicitly closed, so a
  * re-emission counts as a genuinely new arrival rather than a blink.
  */

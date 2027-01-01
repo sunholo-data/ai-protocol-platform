@@ -9,7 +9,7 @@ Mirrors the model-selection pattern in `adk/agent.py`: an env /
 skill-config / default chain picks the implementation, and the rest of
 the codebase only sees the Protocol.
 
-Ported from the AIPLA fork: read-aloud and one-shot dictation.
+Ported from the education fork: read-aloud and one-shot dictation.
 """
 
 from typing import Protocol, TypedDict, runtime_checkable

@@ -124,6 +124,16 @@ substitutions:
   # tool reads. Deployment identity; empty means the tool is not
   # configured for this env and says so.
   _ENTSOE_PROJECT: ''
+  # Cloud Billing export table the billing_report tool reads, as
+  # project.dataset.table (standard or detailed export). Deployment identity;
+  # empty means the tool is not configured for this env and says so.
+  _BILLING_EXPORT_TABLE: ''
+  # Tool packs this deployment offers in the Skill Studio picker, comma-separated
+  # ('*' = all). Empty offers none: a pack holds tools for one customer or
+  # integration (adk/tools.py TOOL_PACK_DESCRIPTIONS). _TOOL_HIDE hides single
+  # tools on top. docs/design/template/template-tool-availability.md
+  _TOOL_PACKS: ''
+  _TOOL_HIDE: ''
   _REGION: terraform_managed
   _ARTIFACT_REGISTRY_REPO_URL_CLIENT: terraform_managed
   _PROJECT_ID: terraform_managed
@@ -210,7 +220,7 @@ steps:
 
   # --- Deploy to Cloud Run (single container) ---
   # Runs through bash ONLY so the image can be pinned by digest (v6.20.0,
-  # AIPLA #47). The gcloud arg list below is passed through untouched as "$@"
+  # fork feedback #47). The gcloud arg list below is passed through untouched as "$@"
   # and the resolved digest is appended — deliberately avoiding a transcription
   # of ~40 flags, which is where a quoting mistake would silently drop a secret
   # or an env var. The only removed line is the old `--image=…:${BRANCH_NAME}`.
@@ -298,6 +308,9 @@ steps:
       - '--set-env-vars=ADK_ARTIFACT_BUCKET=${_PROJECT_ID}-artifacts'
       - '--set-env-vars=LOGS_BUCKET_NAME=${_PROJECT_ID}-${_RESOURCE_PREFIX}-logs'
       - '--set-env-vars=ENTSOE_PROJECT=${_ENTSOE_PROJECT}'
+      - '--set-env-vars=BILLING_EXPORT_TABLE=${_BILLING_EXPORT_TABLE}'
+      - '--set-env-vars=^|^TOOL_PACKS=${_TOOL_PACKS}'
+      - '--set-env-vars=^|^TOOL_HIDE=${_TOOL_HIDE}'
       - '--set-env-vars=BROWSER_SERVICE_ENABLED=${_BROWSER_SERVICE_ENABLED}'
       - '--set-env-vars=BROWSER_SERVICE_URL=${_BROWSER_SERVICE_URL}'
       - '--set-env-vars=VISUAL_EVIDENCE_ENABLED=${_VISUAL_EVIDENCE_ENABLED}'

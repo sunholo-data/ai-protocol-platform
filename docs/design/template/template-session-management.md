@@ -7,7 +7,7 @@
 **Dependencies**: None  
 **Created**: 2026-05-21  
 **Last Updated**: 2026-06-05  
-**Source items**: #26 #27 (CPH Uni AIPLA upstream feedback)
+**Source items**: #26 #27 (education-fork upstream feedback)
 
 ## Implementation Status (audit 2026-06-05)
 
@@ -39,7 +39,7 @@ regardless of args — a mock that doesn't care about args can't catch a wrong-a
 `make_session_tracker` in `backend/adk/callbacks.py` line 487 creates the Firestore
 `ChatSessionIndex` document on the first agent turn. Until then the index doesn't exist.
 
-AIPLA's workspace surfaces (BoldkastSimFrame, ProgressChecklist) push `iframe-context`
+The education fork's workspace surfaces (BoldkastSimFrame, ProgressChecklist) push `iframe-context`
 the moment the student interacts with the UI — before sending any chat message. The
 `/api/sessions/{id}/iframe-context` POST route calls `_require_session` which looks up
 the index in Firestore, finds nothing, and returns 404. Six consecutive 404s were

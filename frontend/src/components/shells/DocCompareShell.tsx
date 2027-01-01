@@ -17,6 +17,7 @@ import { ChatDrawer } from "@/components/shells/ChatDrawer";
 import { DrawerChatPane } from "@/components/shells/DrawerChatPane";
 import { SkillExamplesPicker } from "@/components/chat/SkillExamplesPicker";
 import { GCSFileBrowser } from "@/components/doc-browser/GCSFileBrowser";
+import { Button } from "@/components/ui/button";
 
 export interface DocCompareShellProps {
   skillId: string;
@@ -199,7 +200,9 @@ function WorkspaceCanvas({
           <ul className="mb-3 flex flex-wrap gap-2">
             {selected.map((d) => (
               <li key={d.id} className="flex items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-xs">
-                <span className="max-w-[16rem] truncate">{d.label}</span>
+                <span className="max-w-[16rem] truncate" title={d.label}>
+                  {d.label}
+                </span>
                 <button
                   type="button"
                   aria-label={`Remove ${d.label}`}
@@ -212,15 +215,16 @@ function WorkspaceCanvas({
             ))}
           </ul>
           {selected.length === 2 ? (
-            <button
-              type="button"
+            <Button
+              variant="primary"
               data-testid="doc-compare-run"
               onClick={onCompare}
-              disabled={comparing}
-              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+              pending={comparing}
+              pendingLabel="Comparing…"
+              className="h-8 px-3"
             >
-              {comparing ? "Comparing…" : "Compare these two →"}
-            </button>
+              Compare these two →
+            </Button>
           ) : (
             <p className="text-xs text-muted-foreground">
               {selected.length < 2 ? "Pick one more to compare." : "Remove one — comparison takes exactly two."}

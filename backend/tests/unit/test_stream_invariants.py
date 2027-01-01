@@ -1,4 +1,4 @@
-"""Tests for the SSE confidentiality invariant (v6.19.0, AIPLA #39).
+"""Tests for the SSE confidentiality invariant (v6.19.0, fork feedback #39).
 
 The load-bearing cases here are the NEGATIVE ones. A suite that only proves
 "an allowlisted result passes" would pass against the pre-fix code, which

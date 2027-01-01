@@ -74,7 +74,7 @@ def _session(store, sid: str, docs: list[str], owner: str = "alice"):
             "firstMessageAt": at,
             "lastMessageAt": at,
             "archivedAt": None,
-            "title": "EDP pricing questions",
+            "title": "Orion pricing questions",
         }
     )
 
@@ -143,12 +143,12 @@ def test_from_folder_and_from_session(store):
     store.collection("users").document("alice").collection("folders").document("f1").set(
         {"id": "f1", "name": "PPAs", "userId": "alice"}
     )
-    _doc(store, "edp", folder="f1")
+    _doc(store, "orion", folder="f1")
     _doc(store, "leap", folder="f2")
     _session(store, "s1", ["leap"])
     alice = _client("alice")
     from_folder = alice.post("/api/projects", json={"name": "PPAs", "fromFolderId": "f1"}).json()
-    assert from_folder["documents"]["added"] == ["edp"]
+    assert from_folder["documents"]["added"] == ["orion"]
     from_chat = alice.post("/api/projects", json={"name": "Chat", "fromSessionId": "s1"}).json()
     assert from_chat["documents"]["added"] == ["leap"] and from_chat["chatAdded"] is True
     assert get_document("chat_sessions", "s1")["projectId"] == from_chat["id"]
@@ -159,24 +159,24 @@ def test_from_folder_and_from_session(store):
 
 
 def test_sessions_route_marks_membership_and_linking_document(store):
-    _doc(store, "edp")
-    _session(store, "s1", ["edp"])
+    _doc(store, "orion")
+    _session(store, "s1", ["orion"])
     alice = _client("alice")
-    pid = alice.post("/api/projects", json={"name": "Iberia", "docIds": ["edp"]}).json()["id"]
+    pid = alice.post("/api/projects", json={"name": "Iberia", "docIds": ["orion"]}).json()["id"]
     rows = alice.get(f"/api/projects/{pid}/sessions").json()["sessions"]
     assert len(rows) == 1
     assert rows[0]["session_id"] == "s1"
     assert rows[0]["membership"] == "derived"
-    assert rows[0]["linkedDocument"] == {"id": "edp", "filename": "edp.pdf"}
+    assert rows[0]["linkedDocument"] == {"id": "orion", "filename": "orion.pdf"}
 
 
 def test_remove_document(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     alice = _client("alice")
-    pid = alice.post("/api/projects", json={"name": "Iberia", "docIds": ["edp"]}).json()["id"]
-    assert alice.delete(f"/api/projects/{pid}/documents/edp").status_code == 204
-    assert alice.delete(f"/api/projects/{pid}/documents/edp").status_code == 404
-    assert get_document("parsed_documents", "edp") is not None
+    pid = alice.post("/api/projects", json={"name": "Iberia", "docIds": ["orion"]}).json()["id"]
+    assert alice.delete(f"/api/projects/{pid}/documents/orion").status_code == 204
+    assert alice.delete(f"/api/projects/{pid}/documents/orion").status_code == 404
+    assert get_document("parsed_documents", "orion") is not None
 
 
 def test_patch_and_clear_default_skill(store):
@@ -189,12 +189,12 @@ def test_patch_and_clear_default_skill(store):
 
 
 def test_delete_keeps_documents(store):
-    _doc(store, "edp")
+    _doc(store, "orion")
     alice = _client("alice")
-    pid = alice.post("/api/projects", json={"name": "Iberia", "docIds": ["edp"]}).json()["id"]
+    pid = alice.post("/api/projects", json={"name": "Iberia", "docIds": ["orion"]}).json()["id"]
     assert alice.delete(f"/api/projects/{pid}").status_code == 204
     assert alice.get(f"/api/projects/{pid}").status_code == 404
-    assert get_document("parsed_documents", "edp")["projectIds"] == []
+    assert get_document("parsed_documents", "orion")["projectIds"] == []
 
 
 def test_patch_session_project(store):

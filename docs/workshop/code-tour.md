@@ -182,5 +182,5 @@ These are all **production scaffolding**, not protocol code. They make the platf
 
 - The full public template at `sunholo-data/ai-protocol-platform` has the same code, same tests, no Aitana-internal bits.
 - Each sprint in `docs/design/v6.0.0/implemented/` + `v6.1.0/implemented/` + `v6.2.0/implemented/` is a small focused design doc with a sprint plan — they're worth reading in their own right as examples of how to design backwards-compatible protocol extensions.
-- The four AIPLA template-extensions (sprints 2.11–2.14) are the most polished worked examples: each ships in <1 day, follows the same Protocol + ref impl + tests + howto pattern, and has a sprint-evaluator report.
+- The four education-fork template-extensions (sprints 2.11–2.14) are the most polished worked examples: each ships in <1 day, follows the same Protocol + ref impl + tests + howto pattern, and has a sprint-evaluator report.
 - **When you deploy your fork:** [`docs/ops/deployment-models.md`](../ops/deployment-models.md) — picks single-service sidecar (default for most forks) vs paired sidecar+standalone (only if you run channel webhooks, external A2A crawlers, or external MCP callers) *before* first push, with a removal recipe for the unused `cloudbuild.yaml`. Workshop ran locally in `LOCAL_MODE=1` so this never came up, but it's the first decision on day one of operating your fork.

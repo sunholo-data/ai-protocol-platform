@@ -170,6 +170,16 @@ def doctor(project: str, slug: str | None) -> None:
     multiple=True,
     help="Attach a document (its id) to the turn, as an open tab in the browser does. Repeatable.",
 )
+@click.option(
+    "--model",
+    "model_choice",
+    default="",
+    help=(
+        "The composer's Model pick for this turn: auto, fast, thorough, or model:<registry id>. "
+        "Default: send none (the skill's own model). Combine with --session to switch a chat's "
+        "model half-way, as a person does."
+    ),
+)
 @click.option("--timeout", default=300.0, help="HTTP timeout for the streaming request, in seconds.")
 @click.option("--events", is_flag=True, help="Also print every AG-UI event type as it arrives.")
 @click.option(
@@ -190,6 +200,7 @@ def chat(
     session: str | None,
     project: str,
     docs: tuple[str, ...],
+    model_choice: str,
     timeout: float,
     events: bool,
     surface_json: str,
@@ -223,6 +234,7 @@ def chat(
         "forwardedProps": {
             **({"project_id": project} if project else {}),
             **({"document_ids": list(docs)} if docs else {}),
+            **({"model_choice": model_choice} if model_choice else {}),
         },
     }
 

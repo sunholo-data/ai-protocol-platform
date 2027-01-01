@@ -177,7 +177,7 @@ describe("SkillExamplesPicker — action prompts", () => {
       summary: "Live ENTSO-E day-ahead prices from BigQuery.",
       prompt: "Show me the ENTSO-E day-ahead prices for DK1 for the first week of June 2026.",
     },
-    { label: "Compare two PPAs", badge: "COMPARE", prompt: "Compare the Google LEAP PPA with the DemoCorp PPA." },
+    { label: "Compare two PPAs", badge: "COMPARE", prompt: "Compare the Example Long-form PPA with the DemoCorp PPA." },
   ];
 
   it("renders action cards with badge + summary", () => {

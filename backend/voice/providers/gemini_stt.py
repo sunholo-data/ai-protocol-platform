@@ -1,4 +1,4 @@
-"""AIPLA's clip transcription, generalised for platform skills.
+"""The education fork's clip transcription, generalised for platform skills.
 
 Uses the platform's registry, residency-aware routing, retries and fallbacks.
 Audio is inline; this provider does not persist recordings or transcripts.

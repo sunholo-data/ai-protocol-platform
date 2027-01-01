@@ -516,3 +516,53 @@ class TestIamGatedUpstream:
 
         sent = {k.lower(): v for k, v in mock_client.request.call_args.kwargs["headers"].items()}
         assert "authorization" not in sent
+
+
+# ---------------------------------------------------------------------------
+# Per-user servers are never reachable through the browser proxy
+# ---------------------------------------------------------------------------
+
+
+_PER_USER_DRIVE_SERVER = {
+    "name": "Google Drive (per-user)",
+    "transport": "http",
+    "url": "https://drivemcp.googleapis.com/mcp/v1",
+    "headers": {},
+    "auth": {"mode": "per_user_google_oauth"},
+    "tool_filter": ["search_files"],
+}
+
+
+class TestPerUserServersDenied:
+    """The proxy stamps a server's STATIC headers onto the request. A per-user
+    server's credential is the requesting user's own token, which only the agent
+    path (TokenBroker -> header_provider) may attach — the proxy must refuse
+    outright, before any upstream call, rather than forward without (or someday
+    with someone else's) bearer."""
+
+    @patch("protocols.mcp_proxy.skill_config")
+    @patch("protocols.mcp_proxy.get_document")
+    @patch("protocols.mcp_proxy.httpx.AsyncClient")
+    def test_per_user_server_is_refused_even_for_an_allowed_user(self, mock_client_cls, mock_get_doc, mock_skill):
+        mock_get_doc.return_value = _PER_USER_DRIVE_SERVER
+        mock_skill.list_skills.return_value = [_make_skill(server_ids=["google-drive"])]
+
+        resp = _make_client("viewer").post(
+            "/mcp/google-drive", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+        )
+
+        assert resp.status_code == 403, resp.text
+        assert "browser" in resp.json()["detail"].lower()
+        mock_client_cls.assert_not_called()
+
+    @patch("protocols.mcp_proxy.skill_config")
+    @patch("protocols.mcp_proxy.get_document")
+    @patch("protocols.mcp_proxy.httpx.AsyncClient")
+    def test_any_auth_mode_is_refused_fail_closed(self, mock_client_cls, mock_get_doc, mock_skill):
+        mock_get_doc.return_value = {**_PER_USER_DRIVE_SERVER, "auth": {"mode": "some_future_per_user_mode"}}
+        mock_skill.list_skills.return_value = [_make_skill(server_ids=["google-drive"])]
+
+        resp = _make_client("viewer").get("/mcp/google-drive")
+
+        assert resp.status_code == 403
+        mock_client_cls.assert_not_called()

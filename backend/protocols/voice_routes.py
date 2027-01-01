@@ -21,12 +21,12 @@ Voice precedence (most specific wins):
   1. skill.persona.voice (SkillVoiceConfig)
   2. DEFAULT_VOICE (Aitana, es-ES-Chirp3-HD-Aoede) / env VOICE_TTS_PROVIDER
 
-There is NO class layer in v6 (stripped from the AIPLA fork).
+There is NO class layer in v6 (stripped from the education fork).
 
 OTel span ``voice.synthesize`` attrs: voice.provider, voice.chars,
 voice.lang, voice.cache_hit, voice.cost_estimate_usd.
 
-Ported from the AIPLA fork (voice-provider-abstraction), v6.6.0 M2.
+Ported from the education fork (voice-provider-abstraction), v6.6.0 M2.
 """
 
 from __future__ import annotations
@@ -376,7 +376,7 @@ async def transcribe(
     raw = await audio.read(MAX_AUDIO_BYTES + 1)
     if len(raw) > MAX_AUDIO_BYTES:
         raise HTTPException(status_code=413, detail="Audio clip is too large")
-    # AIPLA's browser recorder emits WAV. Validate actual duration rather than
+    # The education fork's browser recorder emits WAV. Validate actual duration rather than
     # trusting a client-provided duration field to enforce the cost bound.
     try:
         with wave.open(io.BytesIO(raw)) as clip:

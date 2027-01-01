@@ -61,11 +61,11 @@ beforeEach(() => {
 describe("Add documents — Your documents", () => {
   it("lists recent documents; ones already in the project are ticked and disabled", async () => {
     route({
-      [RECENT]: () => recent([{ id: "d-in", originalFilename: "EDP.pdf" }, { id: "d2", originalFilename: "LEAP.pdf" }]),
+      [RECENT]: () => recent([{ id: "d-in", originalFilename: "Orion.pdf" }, { id: "d2", originalFilename: "LEAP.pdf" }]),
       [FOLDERS]: () => res(200, { folders: [] }),
     });
     renderDialog();
-    const already = await screen.findByRole("checkbox", { name: /EDP\.pdf/ });
+    const already = await screen.findByRole("checkbox", { name: /Orion\.pdf/ });
     expect(already).toBeChecked();
     expect(already).toBeDisabled();
     expect(screen.getByText("In this project")).toBeInTheDocument();
@@ -108,13 +108,13 @@ describe("Add documents — Your documents", () => {
   it("search narrows the list and says when nothing matches", async () => {
     const user = userEvent.setup();
     route({
-      [RECENT]: () => recent([{ id: "d1", originalFilename: "EDP.pdf" }, { id: "d2", originalFilename: "LEAP.pdf" }]),
+      [RECENT]: () => recent([{ id: "d1", originalFilename: "Orion.pdf" }, { id: "d2", originalFilename: "LEAP.pdf" }]),
       [FOLDERS]: () => res(200, { folders: [] }),
     });
     renderDialog();
     await screen.findByRole("checkbox", { name: /LEAP\.pdf/ });
     await user.type(screen.getByRole("searchbox", { name: "Search your documents" }), "leap");
-    expect(screen.queryByRole("checkbox", { name: /EDP\.pdf/ })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Orion\.pdf/ })).toBeNull();
     await user.type(screen.getByRole("searchbox", { name: "Search your documents" }), "zzz");
     expect(screen.getByText(/Nothing matches/)).toBeInTheDocument();
   });
@@ -135,15 +135,16 @@ describe("Add documents — Your documents", () => {
     const user = userEvent.setup();
     let resolve!: (r: Response) => void;
     route({
-      [RECENT]: () => recent([{ id: "d1", originalFilename: "EDP.pdf" }, { id: "d2", originalFilename: "LEAP.pdf" }]),
+      [RECENT]: () => recent([{ id: "d1", originalFilename: "Orion.pdf" }, { id: "d2", originalFilename: "LEAP.pdf" }]),
       [FOLDERS]: () => res(200, { folders: [] }),
       "POST /api/proxy/api/projects/p1/documents": () => new Promise<Response>((r) => (resolve = r)),
     });
     const { onOpenChange, onAdded } = renderDialog();
-    await user.click(await screen.findByRole("checkbox", { name: /EDP\.pdf/ }));
+    await user.click(await screen.findByRole("checkbox", { name: /Orion\.pdf/ }));
     await user.click(screen.getByRole("checkbox", { name: /LEAP\.pdf/ }));
     await user.click(screen.getByRole("button", { name: "Add 2 documents" }));
     expect(screen.getByRole("button", { name: "Adding 2…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Adding 2…" })).toHaveAttribute("aria-busy", "true");
     await act(async () => resolve(res(200, { added: ["d1", "d2"], already: [], failed: [] })));
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(onAdded).toHaveBeenCalledWith(2);
@@ -152,12 +153,12 @@ describe("Add documents — Your documents", () => {
   it("names the documents that couldn't be added, by filename, and keeps them selected", async () => {
     const user = userEvent.setup();
     route({
-      [RECENT]: () => recent([{ id: "d1", originalFilename: "EDP.pdf" }, { id: "d2", originalFilename: "LEAP.pdf" }]),
+      [RECENT]: () => recent([{ id: "d1", originalFilename: "Orion.pdf" }, { id: "d2", originalFilename: "LEAP.pdf" }]),
       [FOLDERS]: () => res(200, { folders: [] }),
       "POST /api/proxy/api/projects/p1/documents": () => res(200, { added: ["d1"], already: [], failed: [{ id: "d2" }] }),
     });
     const { onOpenChange } = renderDialog();
-    await user.click(await screen.findByRole("checkbox", { name: /EDP\.pdf/ }));
+    await user.click(await screen.findByRole("checkbox", { name: /Orion\.pdf/ }));
     await user.click(screen.getByRole("checkbox", { name: /LEAP\.pdf/ }));
     await user.click(screen.getByRole("button", { name: "Add 2 documents" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't add: LEAP.pdf.");
@@ -170,7 +171,7 @@ describe("Add documents — Your documents", () => {
     route({
       [RECENT]: () =>
         recent([
-          { id: "d-in", originalFilename: "EDP.pdf" },
+          { id: "d-in", originalFilename: "Orion.pdf" },
           { id: "d1", originalFilename: "LEAP.pdf" },
           { id: "d2", originalFilename: "Annex.pdf" },
         ]),

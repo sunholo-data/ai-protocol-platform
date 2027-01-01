@@ -453,7 +453,7 @@ export function CompareLauncher({
             setShowConfig((v) => !v);
             onConfigure?.();
           }}
-          className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground transition-colors hover:text-primary"
+          className="font-mono text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:text-primary"
         >
           Configure…
         </button>

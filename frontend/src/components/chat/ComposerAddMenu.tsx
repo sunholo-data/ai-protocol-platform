@@ -94,7 +94,9 @@ function AddDropdown({ onUpload, recentDocuments, onOpenDocument, onBrowseFiles,
                 {recentDocuments.slice(0, 5).map((d) => (
                   <DropdownMenu.Item key={d.id} className={ITEM} onSelect={() => onOpenDocument(d)}>
                     <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="min-w-0 truncate">{d.originalFilename}</span>
+                    <span className="min-w-0 truncate" title={d.originalFilename}>
+                      {d.originalFilename}
+                    </span>
                   </DropdownMenu.Item>
                 ))}
                 <DropdownMenu.Item className={cn(ITEM, "text-muted-foreground")} onSelect={onBrowseFiles}>
@@ -114,7 +116,9 @@ function AddDropdown({ onUpload, recentDocuments, onOpenDocument, onBrowseFiles,
                 <DropdownMenu.SubContent sideOffset={6} className={`${FLOATING_SURFACE} ${CONTENT_EXTRA}`}>
                   {projects.map((p) => (
                     <DropdownMenu.Item key={p.id} className={ITEM} onSelect={() => onUseProject(p.id)}>
-                      <span className="min-w-0 truncate">{p.name}</span>
+                      <span className="min-w-0 truncate" title={p.name}>
+                        {p.name}
+                      </span>
                     </DropdownMenu.Item>
                   ))}
                   <DropdownMenu.Item asChild className={cn(ITEM, "text-muted-foreground")}>
@@ -184,7 +188,9 @@ function AddSheet({ onUpload, recentDocuments, onOpenDocument, onBrowseFiles, on
           <SheetGroup label="Add from your files">
             {recentDocuments.slice(0, 4).map((d) => (
               <SheetRow key={d.id} icon={<FileText className="h-5 w-5" aria-hidden />} onClick={run(() => onOpenDocument(d))}>
-                <span className="min-w-0 truncate">{d.originalFilename}</span>
+                <span className="min-w-0 truncate" title={d.originalFilename}>
+                  {d.originalFilename}
+                </span>
               </SheetRow>
             ))}
             <SheetRow icon={<FileSearch className="h-5 w-5" aria-hidden />} onClick={run(onBrowseFiles)}>
@@ -195,7 +201,9 @@ function AddSheet({ onUpload, recentDocuments, onOpenDocument, onBrowseFiles, on
             <SheetGroup label="Use a project">
               {projects.slice(0, 5).map((p) => (
                 <SheetRow key={p.id} icon={<FolderKanban className="h-5 w-5" aria-hidden />} onClick={run(() => onUseProject(p.id))}>
-                  <span className="min-w-0 truncate">{p.name}</span>
+                  <span className="min-w-0 truncate" title={p.name}>
+                    {p.name}
+                  </span>
                 </SheetRow>
               ))}
             </SheetGroup>
@@ -246,7 +254,9 @@ function ModelSubmenu({ model }: { model: ModelPicker }) {
       <DropdownMenu.SubTrigger className={ITEM}>
         <Gauge className="h-4 w-4 text-muted-foreground" aria-hidden />
         Model
-        <span className="ml-auto max-w-[8rem] truncate text-xs text-muted-foreground">{model.valueLabel}</span>
+        <span className="ml-auto max-w-[8rem] truncate text-xs text-muted-foreground" title={model.valueLabel}>
+          {model.valueLabel}
+        </span>
         <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>

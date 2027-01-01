@@ -24,6 +24,7 @@ from typing import Any
 
 import yaml
 
+from admin.mcp_registry_check import disabled_servers
 from config.local_mode import is_local_mode
 from db import firestore as fs
 from i18n import validate_locales_block
@@ -111,6 +112,17 @@ def _disabled_provider(metadata: dict[str, Any]) -> str | None:
     if key_env and not os.environ.get(key_env):
         return provider
     return None
+
+
+def _retire_stale(stale: Any, name: str, reason: str, dry_run: bool) -> None:
+    """Remove a previously-seeded row so it leaves the marketplace — but never a
+    durably-managed (in-product-edited) skill."""
+    if stale is None or getattr(stale, "managed_by", None) == "firestore":
+        return
+    if dry_run:
+        logger.info("platform_seed: [dry-run] would delete %r", name)
+    elif skill_config.delete_skill(stale.skill_id):
+        logger.info("platform_seed: deleted %r (%s)", name, reason)
 
 
 def _include_demo_skills() -> bool:
@@ -220,9 +232,15 @@ class SeedSummary:
     # Skills pinned to a provider whose key isn't mounted. Never
     # created; an existing template-managed row is deleted.
     skipped_disabled_provider: list[str] = field(default_factory=list)
+    # Skills using an MCP server this env hasn't enabled
+    # (mcp_registry_check.GATED_SERVER_ENVS). Same treatment as above.
+    skipped_disabled_server: list[str] = field(default_factory=list)
     # Templates this fork has opted out of (templates/.fork-skip) — removed
     # from the marketplace and excluded from the MCP-registry gate.
     skipped_by_fork: list[str] = field(default_factory=list)
+    # Skills declaring a catalog tool this deployment doesn't offer (a pack it
+    # hasn't enabled, a service it doesn't run — adk/tool_availability.py).
+    skipped_unavailable_tool: list[str] = field(default_factory=list)
     # Why a template was skipped when it wasn't a demo, e.g. its `tags_from`
     # resolved to nothing on this deployment (NEVER SILENT).
     notes: list[str] = field(default_factory=list)
@@ -242,7 +260,9 @@ class SeedSummary:
             "mcp_missing": self.mcp_missing,
             "mcp_warnings": self.mcp_warnings,
             "skipped_disabled_provider": self.skipped_disabled_provider,
+            "skipped_disabled_server": self.skipped_disabled_server,
             "skipped_by_fork": self.skipped_by_fork,
+            "skipped_unavailable_tool": self.skipped_unavailable_tool,
             "notes": self.notes,
             "extensions": self.extensions,
         }
@@ -379,7 +399,7 @@ def _ensure_tool_permissions_wildcard(dry_run: bool = False) -> bool:
     Returns True if the doc was created (or, in dry_run, *would* be created),
     False if it already existed. Mirrors the wildcard that local_fixture.py
     seeds for LOCAL_MODE so dev and prod stay consistent (item #20 from the
-    CPH Uni upstream feedback).
+    Education fork upstream feedback).
     """
     existing = fs.get_document("tool_permissions", "*")
     if existing is not None:
@@ -422,6 +442,21 @@ def _resolve_owner_email() -> str:
     )
 
 
+def _unavailable_tools(tools: list[Any]) -> dict[str, str]:
+    """``{tool: reason}`` for each declared tool this env doesn't offer.
+
+    Never fatal: the seeder prefers a partial seed over a blocked deploy, so a
+    failure to load the catalog degrades to "no gate" with a warning.
+    """
+    try:
+        from adk.tool_availability import unavailable_tools
+
+        return unavailable_tools(t for t in tools if isinstance(t, str))
+    except Exception as e:
+        logger.warning("platform_seed: tool-availability check failed, not gating on it: %s", e)
+        return {}
+
+
 FORK_SKIP_FILE = ".fork-skip"
 
 
@@ -440,7 +475,11 @@ def _fork_skipped_skills(root: Path) -> frozenset[str]:
     return frozenset(n for n in names if n)
 
 
-def seed(templates_root: Path | None = None, dry_run: bool = False) -> SeedSummary:
+def seed(
+    templates_root: Path | None = None,
+    dry_run: bool = False,
+    skip_names: frozenset[str] = frozenset(),
+) -> SeedSummary:
     """Seed platform skills from disk templates. Idempotent by `name`.
 
     Returns a SeedSummary counting created/skipped/failed entries. A
@@ -452,6 +491,12 @@ def seed(templates_root: Path | None = None, dry_run: bool = False) -> SeedSumma
     with what WOULD change, but issues no Firestore writes (no create/update/
     delete/set). Used by ``scripts/seed_skills.py --dry-run`` to preview a
     re-seed before touching a shared env (e.g. prod).
+
+    ``skip_names``: templates (by directory or declared name) to leave entirely
+    alone — not created, refreshed or deleted; counted as ``preserved``.
+    LOCAL_MODE passes the names its curated fixture already seeded
+    (``db.local_fixture.seed_local_templates``) so a template can't land a
+    second row beside the fixture's own.
 
     Demo-skill gating (G17 — template-fork-ergonomics.md):
         ``_INCLUDE_DEMO_SKILLS`` env var controls whether the inherited
@@ -485,6 +530,9 @@ def seed(templates_root: Path | None = None, dry_run: bool = False) -> SeedSumma
         skill_md = child / "SKILL.md"
         if not skill_md.exists():
             continue
+        if child.name in skip_names:
+            summary.preserved += 1
+            continue
         if not include_demos and child.name in DEMO_SKILL_NAMES:
             logger.info(
                 "platform_seed: skipping demo skill %r (_INCLUDE_DEMO_SKILLS != 'true')",
@@ -509,6 +557,10 @@ def seed(templates_root: Path | None = None, dry_run: bool = False) -> SeedSumma
             not_seeded.update({child.name, parsed["name"]})
             continue
 
+        if parsed["name"] in skip_names:
+            summary.preserved += 1
+            continue
+
         disabled = _disabled_provider(parsed["metadata"])
         by_fork = child.name in fork_skipped or parsed["name"] in fork_skipped
         if disabled or by_fork:
@@ -523,18 +575,32 @@ def seed(templates_root: Path | None = None, dry_run: bool = False) -> SeedSumma
                     disabled,
                 )
                 summary.skipped_disabled_provider.append(parsed["name"])
-            stale = existing_by_name.get(parsed["name"])
-            # Remove a previously-seeded row so it leaves the marketplace, but
-            # never a durably-managed (in-product-edited) skill.
-            if stale is not None and getattr(stale, "managed_by", None) != "firestore":
-                if dry_run:
-                    logger.info("platform_seed: [dry-run] would delete %r", parsed["name"])
-                elif skill_config.delete_skill(stale.skill_id):
-                    logger.info(
-                        "platform_seed: deleted %r (%s)",
-                        parsed["name"],
-                        "fork opted out" if by_fork else "provider disabled",
-                    )
+            reason = "fork opted out" if by_fork else "provider disabled"
+            _retire_stale(existing_by_name.get(parsed["name"]), parsed["name"], reason, dry_run)
+            continue
+
+        tool_configs = parsed["metadata"].get("toolConfigs") or {}
+        gated = disabled_servers((tool_configs.get("mcp") or {}).get("servers") or [])
+        if gated:
+            logger.info(
+                "platform_seed: skipping %r — uses MCP server(s) %s, not enabled in this env",
+                parsed["name"],
+                gated,
+            )
+            summary.skipped_disabled_server.append(parsed["name"])
+            _retire_stale(existing_by_name.get(parsed["name"]), parsed["name"], "server disabled", dry_run)
+            continue
+
+        unavailable = _unavailable_tools(parsed["metadata"].get("tools") or [])
+        if unavailable:
+            logger.info(
+                "platform_seed: skipping %r — declares tool(s) this env doesn't offer: %s",
+                parsed["name"],
+                unavailable,
+            )
+            not_seeded.update({child.name, parsed["name"]})
+            summary.skipped_unavailable_tool.append(parsed["name"])
+            _retire_stale(existing_by_name.get(parsed["name"]), parsed["name"], "tool unavailable", dry_run)
             continue
 
         # G16 Phase 2 — refresh template fields on existing skills.

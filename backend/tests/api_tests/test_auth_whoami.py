@@ -42,6 +42,7 @@ def test_whoami_valid_token_echoes_identity(client: TestClient) -> None:
         "domain": "yourcompany.com",
         "groupTags": ["aitana-admin", "ops"],
         "displayName": None,
+        "authMode": "firebase",
     }
 
 
@@ -56,6 +57,7 @@ def test_whoami_missing_group_tags_returns_empty_list(client: TestClient) -> Non
         "domain": "example.com",
         "groupTags": [],
         "displayName": None,
+        "authMode": "firebase",
     }
 
 

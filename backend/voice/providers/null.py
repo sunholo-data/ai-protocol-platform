@@ -1,4 +1,4 @@
-"""Explicitly disabled dictation provider, ported from AIPLA."""
+"""Explicitly disabled dictation provider, ported from the education fork."""
 
 from voice.base import VoiceCapabilities
 

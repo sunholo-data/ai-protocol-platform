@@ -13,6 +13,7 @@ import { fetchWithAuth } from "@/lib/apiClient";
 import { SignInRequired } from "@/components/chat/SignInRequired";
 import { CompactionSettingsSection, type CompactionSettings } from "./CompactionSettings";
 import { PageLoading } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { useFormat } from "@/i18n";
 
 type PlatformConfig = {
@@ -135,6 +136,7 @@ export default function PlatformSettingsPage() {
 
         <textarea
           className="mt-2 h-72 w-full rounded-md border px-3 py-2 font-mono text-sm"
+          aria-label="Preamble"
           placeholder="You are part of Aitana…"
           value={preamble}
           onChange={(e) => setPreamble(e.target.value)}
@@ -154,13 +156,9 @@ export default function PlatformSettingsPage() {
 
         <div className="mt-3 flex items-center justify-end gap-3">
           {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
-          <button
-            onClick={save}
-            disabled={busy || overLimit}
-            className="rounded-md border px-3 py-2 text-sm hover:bg-muted/40 disabled:opacity-50"
-          >
-            {busy ? "Saving…" : "Save"}
-          </button>
+          <Button onClick={save} disabled={overLimit} pending={busy} pendingLabel="Saving…" className="px-3 font-normal">
+            Save
+          </Button>
         </div>
       </section>
 

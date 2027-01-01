@@ -1,5 +1,5 @@
 /**
- * ChatMarkdown must not remount its rendered subtree (v6.19.0, AIPLA #44).
+ * ChatMarkdown must not remount its rendered subtree (v6.19.0, fork feedback #44).
  *
  * react-markdown treats each `components` override as a React element TYPE.
  * A fresh `components` object identity per render therefore causes a REMOUNT

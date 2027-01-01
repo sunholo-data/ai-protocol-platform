@@ -1,7 +1,7 @@
 # Artefact review hooks — fork adoption howto
 
 **Sprint reference:** [v6.2.0 sprint 2.13 design doc](../design/v6.2.0/implemented/artefact-render-hook.md)
-**For:** Forks rendering MCP-app artefacts in contexts that need policy-level content review on top of the iframe sandbox — classroom builders (AIPLA), compliance-regulated demos, customer-brand-protected deployments, kiosk-mode safety.
+**For:** Forks rendering MCP-app artefacts in contexts that need policy-level content review on top of the iframe sandbox — classroom builders (the education fork), compliance-regulated demos, customer-brand-protected deployments, kiosk-mode safety.
 
 This howto walks a fork operator from "I want to inspect HTML before it renders in an iframe" to a registered reviewer that blocks bad content with a typed refusal panel. The platform ships the Protocol + permissive default; the actual policy is fork-side.
 
@@ -127,9 +127,9 @@ The TS Decision is a true discriminated union (narrowing on `action`). Python us
 
 ---
 
-## AIPLA-style static-analysis sketch (frontend)
+## education-fork-style static-analysis sketch (frontend)
 
-AIPLA's specific ruleset is fork-side; here's a sketch of the shape:
+The education fork's specific ruleset is fork-side; here's a sketch of the shape:
 
 ```typescript
 import { parseDocument } from "htmlparser2";
@@ -168,7 +168,7 @@ setArtefactReviewer({
       action: "block",
       message: `Artefact violates classroom policy: ${violations.join(", ")}.`,
       reasonCode: "POLICY_VIOLATION",
-      appealUrl: `https://aipla.school/review/${encodeURIComponent(toolName)}`,
+      appealUrl: `https://review.example.com/${encodeURIComponent(toolName)}`,
     };
   },
 });
@@ -315,7 +315,7 @@ The old hand-rolled UX (custom error component? generic 500?) is replaced by `Ar
 
 ## Open questions / follow-ups
 
-- **Headless-render preview**: AIPLA mentioned wanting it (Playwright in Docker rendering the artefact and inspecting the rendered DOM). Heavier ask; not in v1. The Protocol supports it — a reviewer impl can spawn a headless browser and inspect the post-script DOM before returning a decision.
+- **Headless-render preview**: the education fork mentioned wanting it (Playwright in Docker rendering the artefact and inspecting the rendered DOM). Heavier ask; not in v1. The Protocol supports it — a reviewer impl can spawn a headless browser and inspect the post-script DOM before returning a decision.
 - **Async + cancellable**: if a reviewer takes 30s, can the user cancel? Tie to the existing `AbortController` in `useSkillAgent.stop`. Documented but deferred.
 - **Allow-list of registered reviewers**: should the platform refuse to set a reviewer not in a known-good registry? Recommendation: no — registration is a code call inside the fork's bootstrap, not a runtime config.
 
@@ -325,5 +325,4 @@ The old hand-rolled UX (custom error component? generic 500?) is replaced by `Ar
 
 - [Sprint 2.13 design doc](../design/v6.2.0/implemented/artefact-render-hook.md) — full Protocol contract, axiom alignment, security considerations.
 - [mcp-app-integrations](../design/v6.1.0/implemented/mcp-app-integrations.md) — the sandbox + render pipeline this extends.
-- [Sprint 2.12 budget-enforcement howto](budget-enforcement.md) — sibling AIPLA-extension sprint with a similar Protocol shape.
-- [AIPLA ADR-013](https://www.sunholo.com/aipla/architecture.html#adr-013-artefact-safety-content-review-pipeline) — the request that surfaced this.
+- [Sprint 2.12 budget-enforcement howto](budget-enforcement.md) — sibling education-fork-extension sprint with a similar Protocol shape.

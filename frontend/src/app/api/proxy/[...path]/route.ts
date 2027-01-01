@@ -13,6 +13,10 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 
+import {
+  readOidcSessionIdFromHeaders,
+  resolveActiveOidcSession,
+} from "@/lib/oidc/session";
 import { proxyViaNodeHttp } from "../nodeProxy";
 
 export const dynamic = "force-dynamic";
@@ -146,9 +150,24 @@ async function proxy(
   const { path } = await ctx.params;
   const url = buildUpstreamUrl(req, path);
 
+  const forwardHeaders = filterRequestHeaders(req.headers);
+
+  // Coexistence BFF auth: when the caller did not supply a Firebase or
+  // anonymous-group Bearer token, attach the realm's OIDC JWT from the
+  // HttpOnly OIDC session cookie (refreshing if > 5m).
+  if (!forwardHeaders.has("authorization")) {
+    const oidcSid = readOidcSessionIdFromHeaders(req.headers);
+    if (oidcSid) {
+      const resolved = await resolveActiveOidcSession(oidcSid, req.nextUrl.origin);
+      if (resolved?.bearerToken) {
+        forwardHeaders.set("Authorization", `Bearer ${resolved.bearerToken}`);
+      }
+    }
+  }
+
   const init = {
     method: req.method,
-    headers: filterRequestHeaders(req.headers),
+    headers: forwardHeaders,
     // Only attach a body for methods that can have one.
     body: req.method !== "GET" && req.method !== "HEAD" ? req.body : undefined,
   };

@@ -7,7 +7,7 @@
 **Dependencies**: [template-protocol-defaults.md](./template-protocol-defaults.md) (G24 emit pattern is the source of truth for Friction 7's audit-pane fix)
 **Created**: 2026-06-05
 **Last Updated**: 2026-06-05
-**Source items**: G28–G34 — captured by gde-ap-agent fork 2026-06-03 during AP demo polish. Resolves [SEQUENCE.md G22](./SEQUENCE.md) follow-up. G38 — captured by CPH Uni AIPLA fork (cphu/aipla-app) v1.1.0 feedback round: AGUIProvider unmounts entire subtree on every Firebase ID-token refresh; visible only to forks with cross-region backend latency.
+**Source items**: G28–G34 — captured by gde-ap-agent fork 2026-06-03 during AP demo polish. Resolves [SEQUENCE.md G22](./SEQUENCE.md) follow-up. G38 — captured by education fork v1.1.0 feedback round: AGUIProvider unmounts entire subtree on every Firebase ID-token refresh; visible only to forks with cross-region backend latency.
 
 ## Implementation Status (Sprint CHAT-SURFACE-A, 2026-06-05)
 
@@ -53,7 +53,7 @@ a protocol bug; all are template-componentry defaults the template seeded poorly
 - **G32** [`DocTab`](../../../frontend/src/components/chat/DocTab.tsx) viewMode buttons (side / focus / minimize) were designed for the single-slot pane; after the Workbench lands they're decorative but still visible. Coupled bug: the Workbench Document tab gates on `tab.viewMode !== "minimized"` so a freshly-clicked tab (default `viewMode="minimized"`) never appears.
 - **G33** [`MessageBubble.tsx`](../../../frontend/src/components/chat/MessageBubble.tsx) emits both an inline `JsonAsA2UICard` AND a workspace `A2UISurfaceMount` from a single `emit_*` tool call. Two visually-different renderings of the same payload appear — reads as a styling bug even when intentional.
 - **G34** [`BrandAvatar.tsx`](../../../frontend/src/components/chat/BrandAvatar.tsx) + `MessageBubble.tsx` hardcode Tailwind colour literals (`from-teal-400 to-teal-600`, `from-amber-400 to-yellow-600`). `user.photoURL` is not threaded through the prop chain (`useAuth → chat page → ChatMessageList → MessageBubble`) so signed-in Google users see initial chips instead of their own profile photo.
-- **G38** [`AGUIProvider.tsx`](../../../frontend/src/providers/AGUIProvider.tsx) `useEffect([authLoading, user, getIdToken, useTeacherAuth])` calls `setTokenResolved(false)` at the top of every run. The render path's `if (!tokenResolved) return /* loading */;` gate **unmounts** the entire subtree for the duration of the new token fetch. The effect re-runs on every silent hourly Firebase ID-token refresh and every `onAuthStateChanged` fire (tab focus, anonymous-group identity hydration). For upstream Aitana (Cloud Run + Agent Engine co-located in `europe-west1`) the GET `/api/sessions/{id}/messages` returns in ~5–50ms and the flicker is invisible; for any fork whose backend region differs (AIPLA: Cloud Run in `europe-north1`, Agent Engine in `europe-west1`, ~400ms) the chat bubbles **disappear and reappear** mid-conversation. The unmount kills `useSessionMessages` local state (history block flashes empty, refetch fires unnecessarily) and `useSkillAgent.messages` (live area goes blank).
+- **G38** [`AGUIProvider.tsx`](../../../frontend/src/providers/AGUIProvider.tsx) `useEffect([authLoading, user, getIdToken, useTeacherAuth])` calls `setTokenResolved(false)` at the top of every run. The render path's `if (!tokenResolved) return /* loading */;` gate **unmounts** the entire subtree for the duration of the new token fetch. The effect re-runs on every silent hourly Firebase ID-token refresh and every `onAuthStateChanged` fire (tab focus, anonymous-group identity hydration). For upstream Aitana (Cloud Run + Agent Engine co-located in `europe-west1`) the GET `/api/sessions/{id}/messages` returns in ~5–50ms and the flicker is invisible; for any fork whose backend region differs (the education fork: Cloud Run in `europe-north1`, Agent Engine in `europe-west1`, ~400ms) the chat bubbles **disappear and reappear** mid-conversation. The unmount kills `useSessionMessages` local state (history block flashes empty, refetch fires unnecessarily) and `useSkillAgent.messages` (live area goes blank).
 
 **Impact:**
 
@@ -408,7 +408,7 @@ Document this in the file as a code comment so the next reader doesn't re-introd
 the unmount.
 
 **Why upstream Aitana doesn't see this:** Cloud Run + Vertex Agent Engine co-located
-in `europe-west1` makes `session_service.get_session()` return in ~5–50ms. AIPLA's
+in `europe-west1` makes `session_service.get_session()` return in ~5–50ms. The education fork's
 data-residency decision (ADR-007) puts Cloud Run in `europe-north1` and Agent Engine
 in `europe-west1` (~400ms) and the gap becomes a visible flicker. Any fork that pins
 Cloud Run anywhere other than `europe-west1`, or swaps the SessionService backend

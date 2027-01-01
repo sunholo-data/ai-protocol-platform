@@ -160,7 +160,7 @@ describe("AGUIProvider", () => {
     // Critical contract: AGUIProvider must NEVER unmount its children
     // mid-conversation. A future "defensive" refactor that adds a
     // render gate (`if (!tokenResolved) return null`) would reintroduce
-    // the AIPLA flicker bug (mid-chat "Earlier in this conversation"
+    // the education-fork flicker bug (mid-chat "Earlier in this conversation"
     // history disappearing for ~400ms per hourly Firebase token refresh
     // on cross-region deploys). This test pins the contract.
     //

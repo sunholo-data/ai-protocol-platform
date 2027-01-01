@@ -102,9 +102,11 @@ export function DocumentThumbnail({ source, width = 600, className, alt }: Docum
 
   return (
     <div
+      role={loading ? "status" : undefined}
+      aria-label={loading ? "Loading preview" : undefined}
       className={cn(
         "flex h-full w-full flex-col items-center justify-center gap-1 bg-muted/30 text-muted-foreground",
-        loading && "animate-pulse",
+        loading && "motion-safe:animate-pulse",
       )}
     >
       <FileText className="h-8 w-8" aria-hidden="true" />

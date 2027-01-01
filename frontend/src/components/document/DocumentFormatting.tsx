@@ -22,6 +22,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { fetchWithAuth } from "@/lib/apiClient";
+import { Button } from "@/components/ui/button";
 import { reportDocumentAction, type DocumentActivitySink } from "@/lib/documentActivity";
 import type { DocumentTemplate } from "@/hooks/useDocument";
 
@@ -213,13 +214,12 @@ export function DocumentFormatting({
         )}
       </p>
 
-      <label className="flex items-center gap-2 text-[11px]">
+      <label className="flex items-center gap-2 text-xs">
         <span className="w-24 shrink-0 text-muted-foreground">Copy look from</span>
         <select
           value={template}
           onChange={(e) => setTemplate(e.target.value)}
-          aria-label="Template"
-          className="min-w-0 flex-1 rounded border bg-background px-1 py-0.5 text-[11px]"
+          className="min-w-0 flex-1 rounded border bg-background px-1 py-0.5 text-xs"
         >
           <option value="">Plain (no template)</option>
           {templates.map((t) => (
@@ -230,17 +230,16 @@ export function DocumentFormatting({
         </select>
       </label>
 
-      <label className="flex items-center gap-2 text-[11px]">
-        <span className="w-24 shrink-0 text-muted-foreground">…or upload one</span>
+      <label className="flex items-center gap-2 text-xs">
+        <span className="w-24 shrink-0 text-muted-foreground">…or upload a template</span>
         <input
           type="file"
           accept=".docx"
-          aria-label="Upload a template"
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) void handleUploadTemplate(file);
           }}
-          className="min-w-0 flex-1 text-[11px] file:mr-2 file:rounded file:border-0 file:bg-accent file:px-1.5 file:py-0.5 file:text-[11px]"
+          className="min-w-0 flex-1 text-xs file:mr-2 file:rounded file:border-0 file:bg-accent file:px-1.5 file:py-0.5 file:text-xs"
         />
       </label>
 
@@ -248,8 +247,8 @@ export function DocumentFormatting({
           which told nobody anything — both select WITHIN a template, and neither
           is needed for the common case of "make it look like this". Folded away
           with an explanation of what they actually do. */}
-      <details className="text-[11px]">
-        <summary className="cursor-pointer text-[11px] text-muted-foreground hover:text-foreground">
+      <details className="text-xs">
+        <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
           More options
         </summary>
         <div className="mt-1.5 flex flex-col gap-1.5 border-l pl-2">
@@ -263,7 +262,7 @@ export function DocumentFormatting({
                 placeholder="e.g. Table Grid"
                 aria-label="Table look"
                 disabled={!template}
-                className="w-full rounded border bg-background px-1 py-0.5 text-[11px] disabled:opacity-50"
+                className="w-full rounded border bg-background px-1 py-0.5 text-xs disabled:opacity-50"
               />
               <span className="mt-0.5 block text-[11px] text-muted-foreground">
                 Name of a table style in the template to use for this document&apos;s tables. Leave
@@ -283,7 +282,7 @@ export function DocumentFormatting({
                 placeholder="last"
                 aria-label="Page setup section"
                 disabled={!template}
-                className="w-20 rounded border bg-background px-1 py-0.5 text-[11px] disabled:opacity-50"
+                className="w-20 rounded border bg-background px-1 py-0.5 text-xs disabled:opacity-50"
               />
               <span className="mt-0.5 block text-[11px] text-muted-foreground">
                 Which part of the template supplies the margins, headers and footers. Most templates
@@ -295,14 +294,15 @@ export function DocumentFormatting({
       </details>
 
       <div className="flex items-center gap-2">
-        <button
-          type="button"
+        <Button
+          size="sm"
           onClick={handleApply}
-          disabled={busy}
-          className="rounded border px-2 py-0.5 text-[11px] hover:bg-accent disabled:opacity-50"
+          pending={busy}
+          pendingLabel="Applying…"
+          className="h-auto rounded px-2 py-0.5 font-normal hover:bg-accent"
         >
-          {busy ? "Applying…" : "Apply formatting"}
-        </button>
+          Apply formatting
+        </Button>
         {outcome && !error && (
           <span className="text-[11px] text-emerald-600" role="status">
             {outcome.templateUsed

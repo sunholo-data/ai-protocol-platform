@@ -25,6 +25,12 @@ import {
   LOCAL_MODE_STUB_TOKEN,
   LOCAL_MODE_WORKSHOP_USER,
 } from "@/lib/localMode";
+import {
+  fetchOidcSession,
+  isOidcEnabled,
+  oidcProfileToUser,
+  signOutOidc,
+} from "@/lib/oidcClient";
 
 interface AuthContextValue {
   user: User | null;
@@ -168,16 +174,50 @@ function AnonymousGroupAuthAdapter({ children }: { children: ReactNode }) {
 }
 
 function FirebaseAuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const oidcEnabled = isOidcEnabled();
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [firebaseResolved, setFirebaseResolved] = useState(false);
+  const [oidcUser, setOidcUser] = useState<User | null>(null);
+  const [oidcResolved, setOidcResolved] = useState(!oidcEnabled);
 
   useEffect(() => {
     const unsubscribe = subscribeToAuthState((nextUser) => {
-      setUser(nextUser);
-      setLoading(false);
+      setFirebaseUser(nextUser);
+      setFirebaseResolved(true);
     });
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    if (!oidcEnabled) {
+      setOidcResolved(true);
+      return;
+    }
+    let cancelled = false;
+    void fetchOidcSession().then((profile) => {
+      if (cancelled) return;
+      setOidcUser(profile ? oidcProfileToUser(profile) : null);
+      setOidcResolved(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [oidcEnabled]);
+
+  const user = oidcUser ?? firebaseUser;
+  const loading = !user && (!firebaseResolved || !oidcResolved);
+
+  async function handleSignOut(): Promise<void> {
+    if (oidcUser) {
+      const { endSessionUrl } = await signOutOidc(true);
+      setOidcUser(null);
+      if (endSessionUrl && typeof window !== "undefined") {
+        window.location.assign(endSessionUrl);
+        return;
+      }
+    }
+    await fbSignOut();
+  }
 
   return (
     <AuthContext.Provider
@@ -187,7 +227,7 @@ function FirebaseAuthProvider({ children }: { children: ReactNode }) {
         getIdToken: fbGetIdToken,
         signIn: fbSignInWithGoogle,
         signInWithRedirect: fbSignInWithGoogleRedirect,
-        signOut: fbSignOut,
+        signOut: handleSignOut,
       }}
     >
       {children}
@@ -201,4 +241,10 @@ export function useAuth(): AuthContextValue {
     throw new Error("useAuth must be used within an AuthProvider");
   }
   return ctx;
+}
+
+/** The signed-in user, or null — and null outside an AuthProvider instead of
+ * throwing, for leaf components that only use the user as a hint. */
+export function useAuthUser(): User | null {
+  return useContext(AuthContext)?.user ?? null;
 }

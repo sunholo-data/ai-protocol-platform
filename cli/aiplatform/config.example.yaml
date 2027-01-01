@@ -30,7 +30,7 @@ logging:
     test: your-project-id-test
     prod: your-project-id-production
 
-# Deployment / promotion targets for `aiplatform deploy` (v6.20.0, AIPLA #47).
+# Deployment / promotion targets for `aiplatform deploy` (v6.20.0, fork feedback #47).
 # `deploy status` reads these to report the live revision + image digests per
 # env; digest equality across two envs is what proves a promotion COPIED the
 # tested bytes rather than rebuilding them. Forks: update project ids + region.

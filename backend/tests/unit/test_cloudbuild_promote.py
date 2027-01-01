@@ -1,6 +1,6 @@
-"""cloudbuild.promote.yaml — build-once artifact promotion (M2, AIPLA #46/#47).
+"""cloudbuild.promote.yaml — build-once artifact promotion (M2, fork feedback #46/#47).
 
-AIPLA's promote pipeline sat committed, reviewed, and documented for SIX WEEKS
+The education fork's promote pipeline sat committed, reviewed, and documented for SIX WEEKS
 before its first real run — which failed immediately on
 `gcloud artifacts docker images copy`, a command that does not exist in any
 SDK version (not in the cloud-builders gcloud, not in SDK 557.0.0: `gcloud
@@ -15,7 +15,7 @@ What this test CAN catch, and is scoped to: the shape of the pipeline
 (copies two images, rebuilds one; deploy waits on all three; no config
 surface reasserted) and every gcloud/crane subcommand actually being real,
 checked against a verified allowlist rather than trusted from memory — the
-exact class of defect that cost AIPLA six weeks.
+exact class of defect that cost the education fork six weeks.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ VERIFIED_GCLOUD_SUBCOMMAND_PHRASES = {
     "run deploy",
     "builds triggers describe",
 }
-# The exact command AIPLA's pipeline shipped and that does not exist anywhere.
+# The exact command the education fork's pipeline shipped and that does not exist anywhere.
 # If this ever appears in our pipeline, the test must fail — hence the
 # explicit negative assertion below rather than relying on it simply being
 # absent from the verified set.
@@ -114,7 +114,7 @@ def test_file_exists():
 
 
 def test_the_nonexistent_command_never_appears(pipeline):
-    """The literal regression check: AIPLA's dead command must never reappear."""
+    """The literal regression check: the education fork's dead command must never reappear."""
     assert NONEXISTENT_COMMAND not in _pipeline_text(pipeline)
 
 
@@ -402,3 +402,21 @@ def _spec_script_required_block() -> str:
     start = text.index("for v in _PROJECT_ID")
     end = text.index("do\n", start)
     return text[start:end]
+
+
+def test_the_rebuilt_ui_gets_every_input_the_release_build_gives_it(steps):
+    """Promotion rebuilds the UI from the tag, so every step the RELEASE
+    pipeline's build-frontend waits on (bar the CI gates, which promotion
+    deliberately skips) must exist here too and be waited on.
+
+    v6.65.2's prod promotion failed at build-frontend with TS2307 on
+    i18n/generated/catalog.json: cloudbuild.yaml had grown a bundle-i18n step
+    and this pipeline had not. Same class as the substitution drift above — a
+    release-only change that only a prod promotion discovers."""
+    release = yaml.safe_load((REPO_ROOT / "cloudbuild.yaml").read_text())["steps"]
+    release_fe = next(s for s in release if s.get("id") == "build-frontend")
+    needed = {w for w in release_fe.get("waitFor", []) if not w.startswith("ci-gate")}
+    promote_fe = next(s for s in steps if s.get("id") == "build-frontend")
+    promote_ids = {s.get("id") for s in steps}
+    assert needed <= promote_ids, f"promotion lacks release inputs: {sorted(needed - promote_ids)}"
+    assert needed <= set(promote_fe.get("waitFor", [])), "build-frontend must wait on them"

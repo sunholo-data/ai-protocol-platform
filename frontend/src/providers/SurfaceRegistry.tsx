@@ -100,6 +100,19 @@ export interface A2uiArtifactEntry extends A2uiArtifact {
   surfaceId: string;
   /** `Date.now()` at first content — orders the workbench tabs + index. */
   createdAt: number;
+  /**
+   * When an agent turn last changed it (`createdAt` until one does). A result
+   * card sits under the reply that last changed its result, and the workbench
+   * focuses a result a turn has just changed, not only a brand-new one.
+   * Button clicks, background refreshes and history replays never move it.
+   */
+  updatedAt: number;
+}
+
+/** How a batch reached the registry. */
+export interface AppendOptions {
+  /** Emitted by the agent's current turn (not a replay, click or refresh). */
+  turn?: boolean;
 }
 
 export interface SurfaceState {
@@ -117,6 +130,8 @@ export interface SurfaceState {
   artifact: A2uiArtifact | null;
   /** `Date.now()` at first content on this surface — stable across updates. */
   createdAt: number;
+  /** `Date.now()` when an agent turn last changed it, if one has. */
+  turnUpdatedAt?: number;
 }
 
 export interface SurfaceRegistryAPI {
@@ -151,6 +166,7 @@ export interface SurfaceRegistryAPI {
     sourceToolCallId: string,
     artifact?: A2uiArtifact | null,
     createdAtOverride?: number,
+    options?: AppendOptions,
   ): void;
   appendPrivateMessages(
     surfaceId: string, messages: A2uiV09Message[], sourceId: string,
@@ -236,6 +252,8 @@ interface SurfaceEntry {
   listeners: Set<() => void>;
   /** Bumped on every mutation so `useSyncExternalStore` snapshots are stable. */
   version: number;
+  /** The last batch applied, minus `createSurface`: an identical re-emission is not news. */
+  lastContent?: string;
 }
 
 function makeProcessor(): MessageProcessor<ReactComponentImplementation> {
@@ -360,6 +378,7 @@ class SurfaceStore {
     sourceToolCallId: string,
     artifact?: A2uiArtifact | null,
     createdAtOverride?: number,
+    options?: AppendOptions,
   ): void {
     if (messages.length === 0) return;
     const entry = this.ensureEntry(surfaceId);
@@ -443,6 +462,12 @@ class SurfaceStore {
 
     const surface = processor.model.getSurface(surfaceId) ?? null;
     const now = Date.now();
+    // A turn re-emitting exactly what is already shown (a replay) changes nothing.
+    const content = JSON.stringify(messages.filter((m) => !("createSurface" in m)));
+    const changed = content !== entry.lastContent;
+    entry.lastContent = content;
+    const turnUpdatedAt = options?.turn && changed ? now : entry.state?.turnUpdatedAt;
+    const merged = artifact ?? entry.state?.artifact ?? null;
     entry.state = {
       surface,
       lastUpdatedAt: now,
@@ -453,7 +478,10 @@ class SurfaceStore {
       // time (from session state) so the Workspace index/timeline keeps its
       // order after a refresh instead of collapsing to "all just now".
       createdAt: entry.state?.createdAt ?? createdAtOverride ?? now,
-      artifact: artifact ?? entry.state?.artifact ?? null,
+      // A result this session's turns have changed is live, even if it was
+      // first restored from history.
+      artifact: turnUpdatedAt !== undefined && merged?.replayed ? { ...merged, replayed: false } : merged,
+      turnUpdatedAt,
     };
     this.notifyState(entry);
   }
@@ -474,7 +502,7 @@ class SurfaceStore {
     for (const [id, entry] of this.entries) {
       const st = entry.state;
       if (!st?.surface || !st.artifact) continue; // only surfaces WITH metadata
-      out.push({ surfaceId: id, createdAt: st.createdAt, ...st.artifact });
+      out.push({ surfaceId: id, createdAt: st.createdAt, updatedAt: st.turnUpdatedAt ?? st.createdAt, ...st.artifact });
     }
     return out.sort((a, b) => a.createdAt - b.createdAt);
   }
@@ -516,6 +544,7 @@ class SurfaceStore {
     entry.processor = null;
     entry.state = null;
     entry.consumedToolCallIds.clear();
+    entry.lastContent = undefined;
     this.notifyState(entry);
   }
 
@@ -601,8 +630,8 @@ export function SurfaceRegistryProvider({ children }: { children: ReactNode }) {
       unregister: (id) => store.unregister(id),
       getMount: (id) => store.getMount(id),
       getPolicy: (id) => store.getPolicy(id),
-      appendMessages: (id, msgs, src, artifact, createdAtOverride) =>
-        store.appendMessages(id, msgs, src, artifact, createdAtOverride),
+      appendMessages: (id, msgs, src, artifact, createdAtOverride, options) =>
+        store.appendMessages(id, msgs, src, artifact, createdAtOverride, options),
       appendPrivateMessages: (id, msgs, src, artifact) => store.appendPrivateMessages(id, msgs, src, artifact),
       listArtifacts: () => store.listArtifacts(),
       readA2uiSurfaceState: () => store.readA2uiSurfaceState(),

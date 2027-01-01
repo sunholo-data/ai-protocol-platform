@@ -21,7 +21,7 @@ This module ships seven gates on ``join_group``; each is exercised by
 a ``test_gate_N_<name>`` case in ``tests/unit/test_group_id_auth.py``.
 
 Storage: an in-memory ``dict[group_id, GroupRecord]`` cache in front of a
-Firestore ``anon_groups`` collection (v6.19.0, AIPLA #16). The cache is a
+Firestore ``anon_groups`` collection (v6.19.0, fork feedback #16). The cache is a
 latency optimisation, not the source of truth — ``get_group`` falls back to
 Firestore on a miss and rehydrates, so a group survives the container being
 recycled.
@@ -257,7 +257,7 @@ def _check_group_active(record: GroupRecord) -> None:
 # ─── Public API: lifecycle ──────────────────────────────────────────────────
 
 
-# ─── Firestore persistence (v6.19.0, AIPLA #16) ─────────────────────────────
+# ─── Firestore persistence (v6.19.0, fork feedback #16) ─────────────────────────────
 #
 # `db.firestore` resolves to InMemoryFirestoreClient under LOCAL_MODE, so these
 # helpers need no local-vs-cloud branching.
@@ -363,7 +363,7 @@ def create_group(
             ``can_use_tool`` for anonymous-group users.
         creator_uid: The teacher's Firebase uid. Required for the
             revoke gate ("only the creator can delete").
-        ttl_days: Days until the group expires. Default 30; AIPLA
+        ttl_days: Days until the group expires. Default 30; the education fork
             typically sets shorter (per-class).
         max_concurrent_sessions: Per-group cap (default 100/day).
     """
@@ -405,7 +405,7 @@ def get_group(group_id: str) -> GroupRecord | None:
 
     Cache hit -> Firestore fallback -> rehydrate. The fallback is what lets a
     code survive this instance being recycled or a request landing on a
-    different instance (AIPLA #16).
+    different instance (fork feedback #16).
     """
     if group_id in _state.revoked_group_ids:
         return None

@@ -18,7 +18,7 @@ files. Most were wrong, in the damaging direction. Two heuristics caused it:
 
 - **`docs/ops/` as a move-prefix.** It swept the whole ops surface downstream —
   including [docs/ops/gotchas.md](../../ops/gotchas.md), whose first line reads
-  *"Platform Gotchas: operational surprises that have burned us or the AIPLA
+  *"Platform Gotchas: operational surprises that have burned us or the education
   fork."* That file is written **for forks**. the internal-tools fork #17/#21 are asking for
   *more* of this class, not less. Moving it would have been a straight
   regression for every downstream consumer.

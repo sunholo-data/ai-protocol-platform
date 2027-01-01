@@ -133,17 +133,18 @@ def rename_folder(folder_id: str, body: _RenameFolderRequest, user: _CurrentUser
 
     synced = covering_source(synced_prefixes(user.uid), old) if old else None
     if synced is not None:
+        message = (
+            f"'{old}' mirrors your Google Drive, so it can't be renamed: rename the folder in Drive instead."
+            if synced.get("kind") == "drive"
+            else (
+                f"'{old}' is kept in sync from GitHub ({synced['repo']}) by the project "
+                f"'{synced['projectName']}', so it can't be renamed: the next sync would bring "
+                "the old name back."
+            )
+        )
         raise HTTPException(
             status_code=409,
-            detail={
-                "code": "FOLDER_SYNCED",
-                "message": (
-                    f"'{old}' is kept in sync from GitHub ({synced['repo']}) by the project "
-                    f"'{synced['projectName']}', so it can't be renamed: the next sync would bring "
-                    "the old name back."
-                ),
-                "projectId": synced["projectId"],
-            },
+            detail={"code": "FOLDER_SYNCED", "message": message, "projectId": synced["projectId"]},
         )
 
     below = folders_db.subfolders(user.uid, old) if old else []
@@ -240,6 +241,13 @@ def get_document(doc_id: str, user: _CurrentUser) -> dict:
     if doc.get("userId") != user.uid:
         raise HTTPException(status_code=403, detail=_ACCESS_DENIED)
     doc.setdefault("id", doc_id)
+    if doc.get("source") == "drive":
+        from tools.documents import drive_import
+
+        try:
+            drive_import.mark_seen(doc_id, doc)
+        except Exception as exc:  # the dot is cosmetic; opening must not fail over it
+            log.warning("drive copy %s: could not mark it seen: %s", doc_id, exc)
     # A large document's blocks live in chunks; the viewer gets them whole.
     doc["blocks"] = block_store.load_blocks(doc_id, doc)
     return doc
@@ -249,6 +257,7 @@ def get_document(doc_id: str, user: _CurrentUser) -> dict:
 # browser; the rest are downloads either way.
 _CONTENT_TYPE_BY_FORMAT = {
     "pdf": "application/pdf",
+    "doc": "application/msword",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -717,8 +726,27 @@ async def update_document(doc_id: str, body: _UpdateDocumentRequest, user: _Curr
     if (body.filename is None) == (body.folder_id is None):
         raise HTTPException(status_code=422, detail="Send either folder_id (move) or filename (rename).")
     doc = _owned_doc(doc_id, user)
+    if doc.get("source") == "drive" and doc.get("sourceState") not in ("kept", "edited"):
+        # Where a Drive copy sits and what it's called follow Drive (google-drive-import.md).
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "DOCUMENT_FROM_DRIVE",
+                "message": "This copy follows Google Drive: move or rename the file in Drive, and the copy follows.",
+            },
+        )
     if body.filename is not None:
-        return _rename_document(doc_id, doc, body.filename, user)
+        renamed = _rename_document(doc_id, doc, body.filename, user)
+        if doc.get("driveSave"):
+            # A file the platform saved to Drive is its own: its name follows (google-drive-import.md, decision 8).
+            from tools.documents import drive_save
+
+            follow = await drive_save.rename_in_drive(
+                user, doc_id, str(renamed.get("originalFilename") or body.filename)
+            )
+            if follow is not None:
+                renamed = {**renamed, "driveRename": follow.as_dict()}
+        return renamed
     return _move_document(doc_id, doc, str(body.folder_id), body.replace, user)
 
 

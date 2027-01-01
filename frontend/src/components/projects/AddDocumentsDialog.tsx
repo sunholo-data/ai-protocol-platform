@@ -9,6 +9,8 @@ import { addDocumentsToProject, addFolderToProject } from "@/hooks/useProjects";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { importByReference, isImportError } from "@/lib/importByReference";
 import { FLOATING_SURFACE } from "@/lib/surfaces";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /** The tenant's shared library, when the project's skill has one. */
 export interface SharedLibrary {
@@ -284,18 +286,18 @@ function YourDocuments({
             <span />
           )}
           {folder && (
-            <button
-              type="button"
+            <Button
+              size="sm"
               onClick={() => void addWholeFolder()}
               disabled={busy}
-              className="rounded border px-2 py-0.5 hover:bg-accent disabled:opacity-50"
+              pending={addingFolder}
+              pendingLabel={`Adding ${folder.name}…`}
+              className="h-auto rounded px-2 py-0.5 font-normal hover:bg-accent"
             >
-              {addingFolder
-                ? `Adding ${folder.name}…`
-                : subfolderCount > 0
-                  ? `Add whole folder (with ${subfolderCount} subfolder${subfolderCount === 1 ? "" : "s"})`
-                  : "Add whole folder"}
-            </button>
+              {subfolderCount > 0
+                ? `Add whole folder (with ${subfolderCount} subfolder${subfolderCount === 1 ? "" : "s"})`
+                : "Add whole folder"}
+            </Button>
           )}
         </div>
       )}
@@ -304,7 +306,7 @@ function YourDocuments({
         {loading && (
           <div role="status" aria-label="Loading your documents" className="space-y-1 p-2">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-7 animate-pulse rounded bg-muted" />
+              <Skeleton key={i} className="h-7 rounded" />
             ))}
           </div>
         )}
@@ -361,18 +363,16 @@ function YourDocuments({
       )}
       <div className="flex justify-end gap-2">
         <Dialog.Close className="rounded border px-3 py-1.5 text-sm hover:bg-accent">Cancel</Dialog.Close>
-        <button
-          type="button"
+        <Button
+          variant="primary"
           onClick={() => void add()}
           disabled={selected.size === 0 || busy}
-          className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          pending={adding}
+          pendingLabel={`Adding ${selected.size}…`}
+          className="h-auto rounded px-3 py-1.5"
         >
-          {adding
-            ? `Adding ${selected.size}…`
-            : selected.size === 0
-              ? "Add"
-              : `Add ${selected.size} document${selected.size === 1 ? "" : "s"}`}
-        </button>
+          {selected.size === 0 ? "Add" : `Add ${selected.size} document${selected.size === 1 ? "" : "s"}`}
+        </Button>
       </div>
     </>
   );

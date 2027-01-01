@@ -108,16 +108,34 @@ function WorkspaceDividerHandle({
     target.addEventListener("pointerup", onUp);
   }
 
+  // Keyboard too (a focusable separator): arrows nudge, Home/End go to the
+  // limits — the same model as the chat sidebar's resize handle.
+  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const step = 0.05;
+    const next =
+      event.key === "ArrowLeft" ? currentFraction - step
+      : event.key === "ArrowRight" ? currentFraction + step
+      : event.key === "Home" ? minFraction
+      : event.key === "End" ? maxFraction
+      : null;
+    if (next === null) return;
+    event.preventDefault();
+    onFractionChange(next);
+  }
+
   return (
     <div
       data-testid="workspace-divider"
       role="separator"
+      tabIndex={0}
+      aria-label="Resize chat and workspace"
       aria-orientation="vertical"
       aria-valuemin={minFraction}
       aria-valuemax={maxFraction}
       aria-valuenow={currentFraction}
       onPointerDown={onPointerDown}
-      className="group flex h-full cursor-col-resize items-center justify-center bg-gray-100 hover:bg-gray-200"
+      onKeyDown={onKeyDown}
+      className="group flex h-full cursor-col-resize items-center justify-center bg-gray-100 hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
       <div className="h-8 w-0.5 rounded bg-gray-300 group-hover:bg-gray-400" />
     </div>

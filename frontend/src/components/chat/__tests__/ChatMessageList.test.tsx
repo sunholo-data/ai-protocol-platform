@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ChatMessageList } from "../ChatMessageList";
+import { ChatMessageList, ChatMessageListWithSurfaces } from "../ChatMessageList";
+import { SurfaceRegistryProvider, useSurfaceRegistry, type SurfaceRegistryAPI } from "@/providers/SurfaceRegistry";
 import type { SkillMessage } from "@/hooks/useSkillAgent";
 
 // A2UIRenderer and MCPAppToolCallRouter mount external surfaces — stub them.
@@ -256,5 +257,55 @@ describe("ChatMessageList — transcript unavailable (regression 2026-08-05)", (
   it("renders nothing extra for a normal empty conversation", () => {
     render(<ChatMessageList messages={[]} {...baseProps} />);
     expect(screen.queryByTestId("transcript-unavailable")).not.toBeInTheDocument();
+  });
+});
+
+describe("ChatMessageListWithSurfaces — result cards", () => {
+  // A turn that updates an EXISTING result must put its card under that turn's
+  // reply: on a phone the card is the only way to the result (live 2026-12-03,
+  // a timesheet review updated by a later turn left no card under the reply).
+  it("moves a result's card under the reply of the turn that last changed it", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      let registry: SurfaceRegistryAPI | null = null;
+      function Capture() {
+        registry = useSurfaceRegistry();
+        return null;
+      }
+      const view = (messages: SkillMessage[]) => (
+        <SurfaceRegistryProvider>
+          <Capture />
+          <ChatMessageListWithSurfaces messages={messages} {...baseProps} />
+        </SurfaceRegistryProvider>
+      );
+      const create = { version: "v0.9", createSurface: { surfaceId: "timesheets", catalogId: "https://a2ui.org/specification/v0_9/basic_catalog.json" } };
+      const update = { version: "v0.9", updateDataModel: { surfaceId: "timesheets", value: { n: 1 } } };
+      const first = [msg("u1", "user", "log my hours"), msg("a1", "assistant", "Prepared one entry.")];
+      const second = [...first, msg("u2", "user", "relabel them"), msg("a2", "assistant", "Prepared the batch.")];
+
+      vi.setSystemTime(1_000);
+      const { rerender } = render(view(first));
+      vi.setSystemTime(2_000);
+      act(() => registry!.appendMessages("timesheets", [create], "t1", { title: "Timesheets" }, undefined, { turn: true }));
+      vi.setSystemTime(100_000);
+      rerender(view(second));
+      const card = () => screen.getByRole("button", { name: /Timesheets/ });
+      // Not changed by the second turn yet: the card stays under the first reply.
+      expect(screen.getByText("relabel them").compareDocumentPosition(card()) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+
+      // A click on the card's Approve (no turn) does not move it...
+      vi.setSystemTime(200_000);
+      act(() => registry!.appendMessages("timesheets", [update], "click"));
+      expect(screen.getByText("relabel them").compareDocumentPosition(card()) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+
+      // ...the second turn changing it does.
+      vi.setSystemTime(300_000);
+      const changed = { version: "v0.9", updateDataModel: { surfaceId: "timesheets", value: { n: 2 } } };
+      act(() => registry!.appendMessages("timesheets", [changed], "t2", { title: "Timesheets" }, undefined, { turn: true }));
+      expect(screen.getAllByRole("button", { name: /Timesheets/ })).toHaveLength(1);
+      expect(screen.getByText("Prepared the batch.").compareDocumentPosition(card()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

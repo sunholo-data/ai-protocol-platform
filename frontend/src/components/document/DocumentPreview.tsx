@@ -7,6 +7,7 @@ import { useDocument } from "@/hooks/useDocument";
 import { DocumentThumbnail, isThumbnailableFormat, type DocThumbnailSource } from "./DocumentThumbnail";
 import { StructuredDocPreview } from "./StructuredDocPreview";
 import { FLOATING_SURFACE } from "@/lib/surfaces";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface DocumentPreviewProps {
   source: DocThumbnailSource;
@@ -71,7 +72,9 @@ function DocPreviewBody({ source }: { source: Extract<DocThumbnailSource, { kind
   if (!doc) {
     return (
       <Frame>
-        <div className="h-full w-full animate-pulse bg-muted/30" />
+        <div role="status" aria-label="Loading preview" className="h-full w-full">
+          <Skeleton className="h-full w-full rounded-none bg-muted/30" />
+        </div>
       </Frame>
     );
   }

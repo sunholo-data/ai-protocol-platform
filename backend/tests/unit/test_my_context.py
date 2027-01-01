@@ -53,6 +53,7 @@ async def test_reports_the_callers_roles_skills_folders_and_features():
         ("Created", False),
     ]
     assert out["features"]["document upload"] == "on"
+    assert isinstance(out["not_offered_here"], list)
     dumped = json.dumps(out)
     assert "kb-123" not in dumped and '"f1"' not in dumped and "gs://" not in dumped  # friendly names only
 
@@ -74,3 +75,40 @@ async def test_one_part_failing_does_not_sink_the_answer():
 def test_platform_admin_role_is_named():
     admin = SimpleNamespace(**{**ME.__dict__, "group_tags": frozenset({"aitana-admin"})})
     assert mc._roles(admin)[0].startswith("platform admin")
+
+
+CATALOG = [
+    {"name": "my_context", "label": "Your setup"},
+    {"name": "billing_report", "label": "Cloud costs", "requires_env": ("BILLING_EXPORT_TABLE",)},
+    {"name": "entsoe_prices", "label": "Energy market prices", "pack": "energy"},
+    {"name": "browse", "label": "Browse a web page"},
+]
+
+
+def _not_offered(user, **env):
+    import os
+
+    clean = {k: v for k, v in os.environ.items() if k not in {"TOOL_PACKS", "TOOL_HIDE", "BILLING_EXPORT_TABLE"}}
+    with patch("adk.tools.TOOL_CATALOG", CATALOG), patch.dict("os.environ", {**clean, **env}, clear=True):
+        return mc._not_offered(user)
+
+
+def test_members_learn_what_is_not_set_up_but_not_other_customers_packs_or_setting_names():
+    rows = _not_offered(ME, TOOL_PACKS="", TOOL_HIDE="browse")
+    assert rows == [
+        {"capability": "Cloud costs", "why": mc._NOT_SET_UP},
+        {"capability": "Browse a web page", "why": mc._TURNED_OFF},
+    ]
+    assert "BILLING_EXPORT_TABLE" not in json.dumps(rows) and "Energy" not in json.dumps(rows)
+
+
+def test_platform_admins_see_every_gap_and_what_it_needs():
+    admin = SimpleNamespace(**{**ME.__dict__, "group_tags": frozenset({"aitana-admin"})})
+    rows = {r["capability"]: r for r in _not_offered(admin, TOOL_PACKS="")}
+    assert rows["Cloud costs"]["needs"] == "needs BILLING_EXPORT_TABLE"
+    assert rows["Energy market prices"]["needs"] == "pack 'energy' is not enabled (TOOL_PACKS)"
+    assert "Your setup" not in rows and "Browse a web page" not in rows
+
+
+def test_nothing_is_listed_when_everything_is_offered():
+    assert _not_offered(ME, TOOL_PACKS="*", BILLING_EXPORT_TABLE="p.d.t") == []

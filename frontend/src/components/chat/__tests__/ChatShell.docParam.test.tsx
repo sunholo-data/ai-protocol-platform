@@ -105,9 +105,9 @@ beforeEach(() => {
 
 describe("ChatShell — ?doc= from a project home", () => {
   it("mounts the document as a tab by its friendly name and cleans the URL", async () => {
-    query = new URLSearchParams({ doc: "d-uuid-1", docName: "EDP contract.pdf", docFormat: "pdf", keep: "1" });
+    query = new URLSearchParams({ doc: "d-uuid-1", docName: "Orion contract.pdf", docFormat: "pdf", keep: "1" });
     await renderChat();
-    expect(await screen.findAllByText("EDP contract.pdf")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Orion contract.pdf")).not.toHaveLength(0);
     expect(mockReplace).toHaveBeenCalledWith("/chat/@user-1/test-slug?keep=1");
   });
 

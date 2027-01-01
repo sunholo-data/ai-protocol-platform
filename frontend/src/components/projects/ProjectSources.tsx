@@ -16,6 +16,8 @@ import {
   type SourceReport,
   type SyncOptions,
 } from "@/hooks/useProjectSources";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { useFormat, type Formatter } from "@/i18n";
 
@@ -105,7 +107,7 @@ function SourceRow({
   const [busy, setBusy] = useState<Busy>(null);
   const [notice, setNotice] = useState<Notice>(initialReport ? outcome(initialReport) : null);
   const [report, setReport] = useState<SourceReport | null>(initialReport ?? source.lastReport ?? null);
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  const confirm = useConfirm();
   // A sync runs on the server: it carries on if this page is left, and one may
   // already be running (started here earlier, by the schedule, or elsewhere).
   // While one runs, its progress is read and shown; when it ends, its report.
@@ -200,10 +202,16 @@ function SourceRow({
   runRef.current = run;
 
   const remove = async () => {
+    const ok = await confirm({
+      title: "Stop syncing?",
+      description: `${title(source)} stops updating this project.`,
+      confirmLabel: "Stop syncing",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy({ what: "remove" });
     const r = await removeSource(projectId, source.id);
     setBusy(null);
-    setConfirmRemove(false);
     if (!r.ok) setNotice({ kind: "alert", text: r.message });
     else onChanged();
   };
@@ -225,48 +233,36 @@ function SourceRow({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {source.type === "github" && (
-            <button
-              type="button"
+            <Button
+              size="sm"
               disabled={busy !== null || watching}
+              pending={busy?.what === "preview"}
+              pendingLabel="Previewing…"
               onClick={() => void run({ dryRun: true })}
-              className="whitespace-nowrap rounded-md border px-2.5 py-1 text-sm hover:bg-accent disabled:opacity-50"
             >
-              {busy?.what === "preview" ? "Previewing…" : "Preview"}
-            </button>
+              Preview
+            </Button>
           )}
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             disabled={busy !== null || watching}
+            pending={syncing || watching}
+            pendingLabel="Syncing…"
             onClick={() => void run({})}
-            className="whitespace-nowrap rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >
-            {syncing || watching ? "Syncing…" : "Sync now"}
-          </button>
-          {confirmRemove ? (
-            <span className="inline-flex items-center gap-1 text-sm">
-              Stop syncing?
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => void remove()}
-                className="rounded-md border border-destructive px-2 py-1 text-destructive hover:bg-destructive/10"
-              >
-                {busy?.what === "remove" ? "Removing…" : "Yes"}
-              </button>
-              <button type="button" onClick={() => setConfirmRemove(false)} className="rounded-md border px-2 py-1">
-                No
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => setConfirmRemove(true)}
-              className="whitespace-nowrap rounded-md px-2.5 py-1 text-sm text-muted-foreground hover:bg-accent disabled:opacity-50"
-            >
-              Remove
-            </button>
-          )}
+            Sync now
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy !== null}
+            pending={busy?.what === "remove"}
+            pendingLabel="Removing…"
+            onClick={() => void remove()}
+          >
+            Remove
+          </Button>
         </div>
       </div>
       {busy?.what === "preview" && (

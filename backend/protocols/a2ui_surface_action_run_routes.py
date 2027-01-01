@@ -64,6 +64,7 @@ from adk.agent import (
 from adk.agui import APP_NAME, build_agui_adk_agent, stream_agui_events
 from adk.session import get_session_service
 from auth import User, get_current_user
+from integrations.google_oauth.preflight import google_preflight_events
 from observability.timing import (
     LatencyTracker,
     reset_current_tracker,
@@ -431,6 +432,15 @@ async def post_surface_action_run(
         if run_model_used:
             tracker.set_model(run_model_used, "single")
         try:
+            # Same Drive pre-flight as the chat path (skill_processor).
+            # This second build site is the one that historically gets forgotten.
+            preflight_events = await google_preflight_events(
+                agent, user.uid, thread_id=run_input.thread_id, run_id=run_input.run_id
+            )
+            if preflight_events is not None:
+                for event in preflight_events:
+                    yield f"data: {json.dumps(event)}\n\n"
+                return
             async for event in stream_agui_events(agui_agent, run_input):
                 yield f"data: {json.dumps(event)}\n\n"
         except Exception as exc:

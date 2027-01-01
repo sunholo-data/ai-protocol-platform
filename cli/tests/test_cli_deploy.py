@@ -1,4 +1,4 @@
-"""Tests for `aiplatform deploy` — status / promote / release (M3, AIPLA #46/#47).
+"""Tests for `aiplatform deploy` — status / promote / release (M3, fork feedback #46/#47).
 
 Two properties matter most here and both are asserted rather than assumed:
 
@@ -8,7 +8,7 @@ Two properties matter most here and both are asserted rather than assumed:
     production.
   * **Promotion runs a TRIGGER, never `gcloud builds submit`.** `builds submit`
     uploads the operator's local working tree as the build source — that is how
-    AIPLA shipped a prod frontend built from an untagged laptop commit — and it
+    The education fork shipped a prod frontend built from an untagged laptop commit — and it
     drags in the two-identity / storage.objectViewer traps of #46. There is a
     test below that greps the whole repo for it.
 """

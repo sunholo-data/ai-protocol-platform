@@ -45,6 +45,7 @@ export function ReachDot({ state }: { state?: HealthState }) {
     <span
       className={`inline-block h-2 w-2 shrink-0 rounded-full ${color}`}
       title={title}
+      role="img"
       aria-label={title}
     />
   );

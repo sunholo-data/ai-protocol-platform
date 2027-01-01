@@ -51,6 +51,10 @@ class ApprovalRequest:
     digest: str
     expires_at: float
     state: str
+    # Standing answers the provider can give instead of a one-off approve, e.g.
+    # Google's "always allow content from this person": ({"key", "label"}, ...).
+    # Offered only where the provider says so; the decision names one by key.
+    options: tuple[dict[str, str], ...] = ()
 
     def view(self) -> dict[str, Any]:
         """What a client renders and echoes back. Never includes the owner."""
@@ -63,6 +67,7 @@ class ApprovalRequest:
             "expires_at": self.expires_at,
             "state": self.state,
             "session_id": self.session_id,
+            "options": [dict(o) for o in self.options],
         }
 
 
@@ -99,6 +104,8 @@ class ApprovalProvider(Protocol):
     def get(self, ref: str, uid: str) -> ApprovalRequest | None: ...
 
     async def decide(self, ref: str, digest: str, decision: Decision, approver: Approver) -> Receipt: ...
+
+    # A provider that lists ``options`` also accepts ``option=<key>`` on decide.
 
 
 _providers: dict[str, ApprovalProvider] = {}
@@ -150,8 +157,12 @@ async def decide(
     channel: Channel,
     credential: Credential,
     now: float | None = None,
+    option: str | None = None,
 ) -> Receipt:
-    """Decide ``approval_id`` exactly as reviewed, once, if the policy allows it."""
+    """Decide ``approval_id`` exactly as reviewed, once, if the policy allows it.
+
+    ``option`` picks one of the request's own ``options`` (approve only).
+    """
     from auth.approvals import can_approve
 
     now = time.time() if now is None else now
@@ -162,13 +173,18 @@ async def decide(
         raise ApprovalError(410, "This approval has expired without being submitted.")
     if digest != request.digest:
         raise ApprovalError(409, "This approval changed after you reviewed it. Review it again.")
+    if option is not None and (decision != "approve" or option not in {o.get("key") for o in request.options}):
+        raise ApprovalError(422, "That choice isn't offered for this approval.")
     refusal = can_approve(user, request, channel=channel, credential=credential, now=now, decision=decision)
     if refusal:
         raise ApprovalError(403, refusal)
     provider, ref = _split(approval_id)
     approver = Approver(user.uid, channel, credential.id, user.auth_time)
-    receipt = await provider.decide(ref, digest, decision, approver)
-    _audit(request, decision, approver, receipt, now)
+    if option is None:
+        receipt = await provider.decide(ref, digest, decision, approver)
+    else:
+        receipt = await provider.decide(ref, digest, decision, approver, option=option)  # type: ignore[call-arg]
+    _audit(request, decision if option is None else f"{decision}:{option}", approver, receipt, now)
     if credential.kind == "token":
         # Out-of-band: a token holder can answer prompts, so tell the owner every time.
         from notifications import hooks

@@ -143,14 +143,14 @@ describe("ActivityPanel", () => {
       name: "compare_ppa_contracts",
       status: "success",
       ts: Date.now(),
-      resultContent: '{"result": "{\\"left\\":{\\"name\\":\\"EDP\\"}}"}',
+      resultContent: '{"result": "{\\"left\\":{\\"name\\":\\"Orion\\"}}"}',
     };
     render(<ActivityPanel toolCalls={[tc]} delegations={[]} isThinking={false} {...base} />);
     fireEvent.click(screen.getByRole("button", { name: /Compare ppa contracts/i }));
     // Rendered as a structured tree: nested keys + clean, unescaped string value.
     expect(screen.getByText("left:")).toBeInTheDocument();
     expect(screen.getByText("name:")).toBeInTheDocument();
-    expect(screen.getByText('"EDP"')).toBeInTheDocument(); // quoted, not escaped
+    expect(screen.getByText('"Orion"')).toBeInTheDocument(); // quoted, not escaped
     // The `{ result: ... }` envelope is hoisted away — no such key node.
     expect(screen.queryByText("result:")).toBeNull();
   });

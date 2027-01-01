@@ -14,7 +14,7 @@ This provider normalizes to the full form GCP expects (`"es-ES"` /
 `"en-US"`) inside `_normalize_lang`. Callers who want a different region
 pass the full form (`"es-ES"`); the normalizer is idempotent.
 
-Ported from the AIPLA fork. v6 default voice is Aitana - a warm Spanish
+Ported from the education fork. v6 default voice is Aitana - a warm Spanish
 female professional voice on the premium tier (es-ES-Chirp3-HD-Aoede).
 """
 

@@ -21,6 +21,7 @@ import {
   addDocumentsToProject,
   createProject,
   createProjectWithFreeName,
+  deleteProject,
   removeDocumentFromProject,
   useProject,
   useProjects,
@@ -149,7 +150,7 @@ describe("useProjectSessions", () => {
     mockFetch.mockResolvedValueOnce(
       res(200, {
         sessions: [
-          { session_id: "s1", title: "EDP review", membership: "derived", linked_document: { id: "d1", filename: "EDP.pdf" } },
+          { session_id: "s1", title: "Orion review", membership: "derived", linked_document: { id: "d1", filename: "Orion.pdf" } },
         ],
         next_cursor: "s1",
       }),
@@ -157,8 +158,25 @@ describe("useProjectSessions", () => {
     const { result } = renderHook(() => useProjectSessions("p1"));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(mockFetch.mock.calls[0][0]).toBe("/api/proxy/api/projects/p1/sessions?page_size=30");
-    expect(result.current.sessions[0].linkedDocument).toEqual({ id: "d1", filename: "EDP.pdf" });
+    expect(result.current.sessions[0].linkedDocument).toEqual({ id: "d1", filename: "Orion.pdf" });
     expect(result.current.hasMore).toBe(true);
+  });
+});
+
+describe("useProjects — a change while no list is on screen", () => {
+  it("doesn't show a deleted project when the list comes back", async () => {
+    mockFetch.mockResolvedValueOnce(res(200, { projects: [iberia, dispute] }));
+    const first = renderHook(() => useProjects());
+    await waitFor(() => expect(first.result.current.projects).toHaveLength(2));
+    first.unmount();
+
+    mockFetch.mockResolvedValueOnce(res(204));
+    await act(async () => void (await deleteProject("p1")));
+
+    mockFetch.mockResolvedValueOnce(res(200, { projects: [dispute] }));
+    const second = renderHook(() => useProjects());
+    expect(second.result.current.projects).toEqual([]);
+    await waitFor(() => expect(second.result.current.projects.map((p) => p.name)).toEqual(["Settlement dispute"]));
   });
 });
 

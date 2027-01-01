@@ -162,6 +162,59 @@ describe("SurfaceRegistry", () => {
       // The plain workspace surface is NOT an artifact.
       expect(artifacts.some((a) => a.surfaceId === "workspace")).toBe(false);
     });
+
+    it("moves updatedAt only when an agent turn changes a result", () => {
+      vi.useFakeTimers();
+      try {
+        const { result } = renderHook(() => useSurfaceRegistry(), { wrapper: SurfaceRegistryProvider });
+        const art = { kind: "timesheets", title: "Timesheets" };
+        vi.setSystemTime(1_000);
+        act(() => {
+          // Restored with the history of a resumed chat.
+          result.current.appendMessages("timesheets", [createMsg("timesheets")], "r1", { ...art, replayed: true }, 500);
+        });
+        let [entry] = result.current.listArtifacts();
+        expect([entry.createdAt, entry.updatedAt, entry.replayed]).toEqual([500, 500, true]);
+
+        vi.setSystemTime(2_000);
+        act(() => {
+          // A button click or background refresh: not news from a turn.
+          result.current.appendMessages("timesheets", [updateData("timesheets", { a: 1 })], "click");
+        });
+        [entry] = result.current.listArtifacts();
+        expect(entry.updatedAt).toBe(500);
+
+        vi.setSystemTime(3_000);
+        act(() => {
+          result.current.appendMessages("timesheets", [updateData("timesheets", { a: 2 })], "turn", art, undefined, {
+            turn: true,
+          });
+        });
+        [entry] = result.current.listArtifacts();
+        // Same first-seen time, a new change time, and live again.
+        expect([entry.createdAt, entry.updatedAt, Boolean(entry.replayed)]).toEqual([500, 3_000, false]);
+
+        vi.setSystemTime(4_000);
+        act(() => {
+          // A late history replay cannot make a turn's result read as old again.
+          result.current.appendMessages("timesheets", [updateData("timesheets", { a: 3 })], "r2", { ...art, replayed: true });
+        });
+        [entry] = result.current.listArtifacts();
+        expect([entry.updatedAt, Boolean(entry.replayed)]).toEqual([3_000, false]);
+
+        vi.setSystemTime(5_000);
+        act(() => {
+          // The same batch again from a later turn (a replay): nothing new.
+          result.current.appendMessages("timesheets", [updateData("timesheets", { a: 3 })], "t3", art, undefined, {
+            turn: true,
+          });
+        });
+        [entry] = result.current.listArtifacts();
+        expect(entry.updatedAt).toBe(3_000);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe("register / unregister / getMount", () => {

@@ -86,3 +86,15 @@ def test_browser_is_written_when_the_url_is_supplied(seeder):
     assert payload["url"].endswith("/mcp")
     assert payload["auth"] == "google_id_token"
     assert payload["gate"] == "browser_allowlist", "the user allowlist gate is load-bearing"
+
+
+def test_seed_local_refuses_outside_local_mode(monkeypatch):
+    """seed_local writes through db.firestore, which is a REAL project when
+    LOCAL_MODE is off — it must refuse rather than seed a shared env."""
+    import pytest
+
+    from scripts.seed_mcp_servers import seed_local
+
+    monkeypatch.delenv("LOCAL_MODE", raising=False)
+    with pytest.raises(RuntimeError, match="LOCAL_MODE-only"):
+        seed_local()

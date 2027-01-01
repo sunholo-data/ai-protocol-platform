@@ -297,6 +297,31 @@ describe("SeriesArtefactTab (6.12 M3 — table + CSV)", () => {
     expect(prices).toEqual(["100.00 EUR/MWh", "50.00 EUR/MWh", "—", "—"]);
   });
 
+  it.each([
+    ["Europe/Brussels", "2026-07-01 00:00:00 CEST"],
+    [undefined, "2026-06-30 22:00:00 UTC"],
+    ["Not/AZone", "2026-06-30 22:00:00 UTC"],
+  ])("shows times in the zone the server declares (%s)", (timeZone, expected) => {
+    setData(
+      pricesFixture({
+        x: { key: "ts", label: "Time", type: "time", timeZone },
+        rows: [{ ts: "2026-07-01T00:00:00+02:00", price_eur_mwh: 50 }],
+      }),
+    );
+    const { container } = render(<SeriesArtefactTab surfaceId="entsoe_prices" />);
+    expect(container.textContent).toContain(expected);
+  });
+
+  it("shows the server's warning about faulty values, and nothing without one", () => {
+    setData(pricesFixture({ warning: "These prices are unreliable." }));
+    const { unmount } = render(<SeriesArtefactTab surfaceId="entsoe_prices" />);
+    expect(screen.getByRole("note")).toHaveTextContent("These prices are unreliable.");
+    unmount();
+    setData(pricesFixture());
+    render(<SeriesArtefactTab surfaceId="entsoe_prices" />);
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
   it("follows the declared axes for table columns — the alternate-columns fixture needs no code change", () => {
     setData({
       kind: "series",

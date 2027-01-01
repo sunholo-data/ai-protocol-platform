@@ -208,7 +208,7 @@ everything; the operator runs the commands.**
   review; **delete `sanitize-for-template.sh` (1154 lines)**; rewrite the
   `aitana-template-publish` skill as the downstream manual.
 - **M8 — publish + re-point forks (0.5d):** `scripts/publish-public.sh` (~50 lines),
-  first real publish, verify link-check 55/55, re-point the internal-tools fork + AIPLA.
+  first real publish, verify link-check 55/55, re-point the internal-tools fork + the education fork.
 
 ## Model Assignment
 

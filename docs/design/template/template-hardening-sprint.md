@@ -1,11 +1,11 @@
-# Sprint Plan: TEMPLATE-HARDENING — CPH Uni Upstream Fixes
+# Sprint Plan: TEMPLATE-HARDENING — Education fork Upstream Fixes
 
 ## Summary
 
-Implement all 30 upstream feedback items from the CPH Uni AIPLA fork against the Aitana
+Implement all 30 upstream feedback items from the education fork against the Aitana
 platform, then publish to `sunholo-data/ai-protocol-platform` via the template-publish
 pipeline. Seven sequential milestones, each an independent PR. Two milestones
-(M1 tool-opt-out) are primarily a port from existing AIPLA code; the rest are net-new.
+(M1 tool-opt-out) are primarily a port from existing education-fork code; the rest are net-new.
 
 **Duration:** 8.5 days  
 **Scope:** Fullstack (backend-heavy)  
@@ -20,12 +20,12 @@ pipeline. Seven sequential milestones, each an independent PR. Two milestones
 ### Recent Velocity (14 days)
 - **96 commits** in 14 days (≈ 7/day)
 - **35,338 lines inserted** across 258 files (≈ 2,500 LOC/day gross)
-- **Recent milestone pattern:** Four AIPLA template-extension sprints (2.11–2.14) completed
+- **Recent milestone pattern:** Four education-fork template-extension sprints (2.11–2.14) completed
   in a single day each. Workshop-helper Path B shipped same session.
 - **Estimated net velocity (implementation + tests):** ~450 LOC/day conservative
 
 ### Existing Implementation Leverage
-- Items #22 + #25 (M1) already coded in AIPLA fork — port, not write
+- Items #22 + #25 (M1) already coded in education fork — port, not write
 - Item #16 (anonymous-group persistence) shipped in v6.2.0 2.11 — just needs template sync
 - Item #23 (flex min-h-0) fixed in platform — just needs template sync
 - All design docs already written (preceding session); specs are clear
@@ -46,13 +46,13 @@ pipeline. Seven sequential milestones, each an independent PR. Two milestones
 
 ## Milestones
 
-### M1 — Tool Opt-Out (Port from AIPLA)
+### M1 — Tool Opt-Out (Port from the education fork)
 **Scope:** Backend  
 **Estimated:** 300 LOC | **Duration:** 0.5d  
 **Source items:** #22 #25  
 **Design doc:** [template-tool-opt-out.md](template-tool-opt-out.md)
 
-**Goal:** Port `A2uiToolConfig.enabled` and `toolConfigs.defaults` from AIPLA to the
+**Goal:** Port `A2uiToolConfig.enabled` and `toolConfigs.defaults` from the education fork to the
 template. Already coded and tested — this is a cherry-pick + test verification.
 
 **Tasks:**
@@ -60,7 +60,7 @@ template. Already coded and tested — this is a cherry-pick + test verification
 - [ ] Port factory gate `if a2ui_cfg.enabled: tools.append(make_a2ui_toolset(...))` to `backend/adk/agent.py` (~5 LOC)
 - [ ] Port `DefaultToolsConfig(artifacts, memory)` model to `backend/db/models.py` (~25 LOC)
 - [ ] Port factory gates for artifacts and memory tools to `backend/adk/agent.py` (~20 LOC)
-- [ ] Port 7 test cases from AIPLA (`test_skill_config_a2ui_surface.py` ×5 + `test_create_agent.py` ×2 new) (~150 LOC tests)
+- [ ] Port 7 test cases from the education fork (`test_skill_config_a2ui_surface.py` ×5 + `test_create_agent.py` ×2 new) (~150 LOC tests)
 - [ ] Add `toolConfigs.defaults` SKILL.md frontmatter example to `docs/` or skill template (~30 LOC docs)
 
 **Files:**
@@ -78,7 +78,7 @@ template. Already coded and tested — this is a cherry-pick + test verification
 - [ ] `cd backend && make test-fast` green
 
 **Risks:**
-- AIPLA code may have diverged from template's model schema — verify field names match
+- education-fork code may have diverged from template's model schema — verify field names match
 
 ---
 
@@ -317,7 +317,7 @@ framing, document sandbox-proxy architecture and opaque-origin gotcha, update AD
 create v1 StaticArtefactFrame placeholder doc.
 
 **Tasks:**
-- [ ] Port `useSandboxedIframeMessages` hook from AIPLA to `frontend/src/hooks/` (#28) (~70 LOC)
+- [ ] Port `useSandboxedIframeMessages` hook from the education fork to `frontend/src/hooks/` (#28) (~70 LOC)
 - [ ] Write hook tests (window-identity auth, source filter, cleanup) (#28) (~120 LOC tests)
 - [ ] Update ADR-013 with opaque-origin `allow-same-origin` sub-bullet (#28) (~15 LOC docs)
 - [ ] Write `docs/ops/mcp-apps-iframe-guide.md` — 5 sections (#30) (~200 LOC docs)
@@ -348,7 +348,7 @@ create v1 StaticArtefactFrame placeholder doc.
 - [ ] `npm run quality:check:fast` green; `cd backend && make test-fast` green
 
 **Risks:**
-- AIPLA's `useSandboxedIframeMessages` may reference AIPLA-specific types — scrub before porting
+- The education fork's `useSandboxedIframeMessages` may reference education-fork-specific types — scrub before porting
 - ADR docs location: find the actual ADR-013 file path before editing
 
 ---
@@ -356,7 +356,7 @@ create v1 StaticArtefactFrame placeholder doc.
 ## Day-by-Day Breakdown
 
 ### Day 1 (M1 + start M2) — 0.5d tool-opt-out + 0.5d auth-hardening start
-- **Morning:** Port A2UI `enabled` + `defaults` flags from AIPLA; run tests
+- **Morning:** Port A2UI `enabled` + `defaults` flags from the education fork; run tests
 - **Afternoon:** Start M2 — guard `user_email` in permissions.py; add wildcard seed
 - **Checkpoint:** M1 green (`make test-fast`); M2 permissions + seed tests written and passing
 

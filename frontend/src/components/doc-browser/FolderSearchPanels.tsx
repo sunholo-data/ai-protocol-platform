@@ -31,6 +31,7 @@ import {
 } from "@/lib/knowledgeBases";
 import { skillHref } from "@/components/navigation/skillHref";
 import { AccessControlEditor } from "@/components/studio/AccessControlEditor";
+import { Button } from "@/components/ui/button";
 
 interface SkillRow {
   skillId: string;
@@ -68,7 +69,9 @@ function canChange(s: SkillRow, uid?: string): boolean {
 }
 
 const PANEL = "mx-2 mb-1 space-y-1.5 rounded border px-2 py-1.5 text-[11px] leading-snug";
-const BUTTON = "rounded border px-1.5 py-0.5 hover:bg-accent disabled:opacity-50";
+const BUTTON = "rounded border px-1.5 py-0.5 text-xs hover:bg-accent disabled:opacity-50";
+/** The same look on a kit `Button`, for actions that show a spinner while they run. */
+const ACTION_BUTTON = "h-auto whitespace-normal rounded px-1.5 py-0.5 font-normal hover:bg-accent";
 
 function skillLabel(s: SkillRow): string {
   return s.displayName || s.name || s.skillId;
@@ -248,7 +251,7 @@ export function AddToSkillPanel({
   const busy = saving !== null;
 
   return (
-    <div role="dialog" aria-label="Add this folder to a skill" className={PANEL}>
+    <div role="group" aria-label="Add this folder to a skill" className={PANEL}>
       <p className="flex items-baseline justify-between gap-2 font-medium text-foreground">
         <span>Let a skill search ‘{folderName}’</span>
         <a
@@ -268,7 +271,7 @@ export function AddToSkillPanel({
       {skills && skills.length > 0 && (
         <select
           aria-label="Skill"
-          className="w-full rounded border bg-background px-1.5 py-1 text-[11px]"
+          className="w-full rounded border bg-background px-1.5 py-1 text-xs"
           value={selected}
           disabled={busy}
           onChange={(e) => setSelected(e.target.value)}
@@ -304,9 +307,15 @@ export function AddToSkillPanel({
             )}{" "}
             Make your own copy instead: same instructions and tools, private to you, and able to search ‘{folderName}’.
           </p>
-          <button type="button" className={BUTTON} disabled={busy} onClick={() => void forkAndAdd()}>
-            {saving === "fork" ? "Copying the skill…" : saving === "add" ? "Adding the folder…" : `Make my copy and add ‘${folderName}’`}
-          </button>
+          <Button
+            size="sm"
+            className={ACTION_BUTTON}
+            pending={busy}
+            pendingLabel={saving === "fork" ? "Copying the skill…" : "Adding the folder…"}
+            onClick={() => void forkAndAdd()}
+          >
+            {`Make my copy and add ‘${folderName}’`}
+          </Button>
           <p className="text-muted-foreground">
             Your copy won&rsquo;t pick up later changes to {skillLabel(skill)}. Or ask its owner to add the folder.
           </p>
@@ -316,9 +325,9 @@ export function AddToSkillPanel({
       {checking && <p className="text-muted-foreground">Checking who would see it…</p>}
 
       {canCheck && verdict?.ok && !message && (
-        <button type="button" className={BUTTON} disabled={busy} onClick={() => void add(false)}>
-          {saving ? "Adding…" : `Add to ${skill ? skillLabel(skill) : "skill"}`}
-        </button>
+        <Button size="sm" className={ACTION_BUTTON} pending={busy} pendingLabel="Adding…" onClick={() => void add(false)}>
+          {`Add to ${skill ? skillLabel(skill) : "skill"}`}
+        </Button>
       )}
 
       {canCheck && verdict && !verdict.ok && !message && (
@@ -329,9 +338,9 @@ export function AddToSkillPanel({
             these documents.
           </p>
           {verdict.widenTo && verdict.canWiden ? (
-            <button type="button" className={BUTTON} disabled={busy} onClick={() => void add(true)}>
-              {saving ? "Sharing…" : `Share ‘${folderName}’ with ${describeAccess(verdict.widenTo)} and add`}
-            </button>
+            <Button size="sm" className={ACTION_BUTTON} pending={busy} pendingLabel="Sharing…" onClick={() => void add(true)}>
+              {`Share ‘${folderName}’ with ${describeAccess(verdict.widenTo)} and add`}
+            </Button>
           ) : (
             <p className="text-muted-foreground">{verdict.reason}</p>
           )}
@@ -378,7 +387,7 @@ export function SearchAccessPanel({
   }
 
   return (
-    <div role="dialog" aria-label="Who can search this folder" className={PANEL}>
+    <div role="group" aria-label="Who can search this folder" className={PANEL}>
       <AccessControlEditor
         label={`Who can search ‘${folderName}’`}
         types={["private", "tagged", "domain", "specific"]}
@@ -391,9 +400,9 @@ export function SearchAccessPanel({
       </p>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       <div className="flex gap-1.5">
-        <button type="button" className={BUTTON} disabled={saving} onClick={() => void save()}>
-          {saving ? "Saving…" : "Save"}
-        </button>
+        <Button size="sm" className={ACTION_BUTTON} pending={saving} pendingLabel="Saving…" onClick={() => void save()}>
+          Save
+        </Button>
         <button type="button" className={`${BUTTON} text-muted-foreground`} disabled={saving} onClick={onClose}>
           Cancel
         </button>

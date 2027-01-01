@@ -12,7 +12,7 @@ FOLDERS = [
     {"id": "f-loose", "name": "loose"},
     {"id": "f-docsx", "name": "docs-x"},
 ]
-PROJECTS = [{"id": "p-a", "name": "AIPLA"}, {"id": "p-b", "name": "beta"}, {"id": "p-c", "name": "Clients"}]
+PROJECTS = [{"id": "p-a", "name": "Alpha"}, {"id": "p-b", "name": "beta"}, {"id": "p-c", "name": "Clients"}]
 
 
 def test_documents_tagged_by_hand_link_their_folder_with_counts():
@@ -25,8 +25,8 @@ def test_documents_tagged_by_hand_link_their_folder_with_counts():
 def test_a_github_source_links_its_folder_tree_by_name_even_before_a_sync():
     src = {"type": "github", "projectId": "p-a", "folderPrefix": "Docs/"}
     links = build_links(FOLDERS, PROJECTS, {"p-a": {"f-design": 5}}, [src])
-    assert links["f-docs"] == [{"projectId": "p-a", "projectName": "AIPLA", "documents": 0, "via": "github"}]
-    assert links["f-design"][0] == {"projectId": "p-a", "projectName": "AIPLA", "documents": 5, "via": "github"}
+    assert links["f-docs"] == [{"projectId": "p-a", "projectName": "Alpha", "documents": 0, "via": "github"}]
+    assert links["f-design"][0] == {"projectId": "p-a", "projectName": "Alpha", "documents": 5, "via": "github"}
     assert "f-docsx" not in links
 
 
@@ -42,4 +42,4 @@ def test_a_folder_source_follows_the_folder_and_optionally_its_subfolders():
 def test_several_projects_are_sorted_by_name_and_unknown_ones_dropped():
     counts = {"p-c": {"f-loose": 1}, "p-a": {"f-loose": 2}, "p-gone": {"f-loose": 9}}
     links = build_links(FOLDERS, PROJECTS, counts, [])
-    assert [r["projectName"] for r in links["f-loose"]] == ["AIPLA", "Clients"]
+    assert [r["projectName"] for r in links["f-loose"]] == ["Alpha", "Clients"]

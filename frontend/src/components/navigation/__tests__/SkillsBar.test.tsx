@@ -74,8 +74,8 @@ describe("SkillsBar", () => {
         skills={skills}
         activeSkillId="s2"
         isLoading={false}
-        onCreateClick={() => {}}
-        onConfigureClick={() => {}}
+        createHref="/skills/studio/new"
+        configureHref="/skills/studio/s1"
         onNewConversation={() => {}}
       />,
     );
@@ -91,8 +91,8 @@ describe("SkillsBar", () => {
         skills={[]}
         activeSkillId=""
         isLoading={true}
-        onCreateClick={() => {}}
-        onConfigureClick={() => {}}
+        createHref="/skills/studio/new"
+        configureHref="/skills/studio/s1"
         onNewConversation={() => {}}
       />,
     );
@@ -105,48 +105,44 @@ describe("SkillsBar", () => {
         skills={[]}
         activeSkillId=""
         isLoading={false}
-        onCreateClick={() => {}}
-        onConfigureClick={() => {}}
+        createHref="/skills/studio/new"
+        configureHref="/skills/studio/s1"
         onNewConversation={() => {}}
       />,
     );
-    expect(screen.getByRole("button", { name: /create your first skill/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /create your first skill/i })).toBeInTheDocument();
   });
 
-  it("calls onCreateClick from the empty state", async () => {
-    const handleCreate = vi.fn();
+  it("the empty state links to a new skill", () => {
     render(
       <SkillsBar
         skills={[]}
         activeSkillId=""
         isLoading={false}
-        onCreateClick={handleCreate}
-        onConfigureClick={() => {}}
+        createHref="/skills/studio/new"
+        configureHref="/skills/studio/"
         onNewConversation={() => {}}
       />,
     );
-    await userEvent.click(screen.getByRole("button", { name: /create your first skill/i }));
-    expect(handleCreate).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("link", { name: /create your first skill/i })).toHaveAttribute("href", "/skills/studio/new");
   });
 
-  it("offers Edit and Create at the foot of the skill picker", async () => {
-    const handleConfigure = vi.fn();
+  it("offers Edit and Create links at the foot of the skill picker", async () => {
     const skills = [makeSkill({ skillId: "s1", displayName: "Research" })];
     render(
       <SkillsBar
         skills={skills}
         activeSkillId="s1"
         isLoading={false}
-        onCreateClick={() => {}}
-        onConfigureClick={handleConfigure}
+        createHref="/skills/studio/new"
+        configureHref="/skills/studio/s1"
         onNewConversation={() => {}}
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: /switch skill/i }));
-    await userEvent.click(screen.getByRole("button", { name: /edit the research skill/i }));
-    expect(handleConfigure).toHaveBeenCalledTimes(1);
-    await userEvent.click(screen.getByRole("button", { name: /switch skill/i }));
-    expect(screen.getByRole("button", { name: /create a skill/i })).toBeInTheDocument();
+    // Links, so either can open in a new tab.
+    expect(screen.getByRole("link", { name: /edit the research skill/i })).toHaveAttribute("href", "/skills/studio/s1");
+    expect(screen.getByRole("link", { name: /create a skill/i })).toHaveAttribute("href", "/skills/studio/new");
   });
 
   it("calls onNewConversation when the New chat button is pressed", async () => {
@@ -157,14 +153,14 @@ describe("SkillsBar", () => {
         skills={skills}
         activeSkillId="s1"
         isLoading={false}
-        onCreateClick={() => {}}
-        onConfigureClick={() => {}}
+        createHref="/skills/studio/new"
+        configureHref="/skills/studio/s1"
         onNewConversation={handleNew}
       />,
     );
     // One button per layout (phone icon at the far right, desktop next to the
     // switcher); CSS shows one at a time. Both must start a new conversation.
-    const buttons = screen.getAllByLabelText(/start a new conversation/i);
+    const buttons = screen.getAllByLabelText(/^new chat$/i);
     expect(buttons).toHaveLength(2);
     for (const b of buttons) await userEvent.click(b);
     expect(handleNew).toHaveBeenCalledTimes(2);
@@ -177,8 +173,8 @@ describe("SkillsBar", () => {
         skills={skills}
         activeSkillId="not-a-skill"
         isLoading={false}
-        onCreateClick={() => {}}
-        onConfigureClick={() => {}}
+        createHref="/skills/studio/new"
+        configureHref="/skills/studio/s1"
         onNewConversation={() => {}}
       />,
     );
@@ -191,8 +187,8 @@ describe("SkillsBar", () => {
         skills={[makeSkill()]}
         activeSkillId="skill-1"
         isLoading={false}
-        onCreateClick={vi.fn()}
-        onConfigureClick={vi.fn()}
+        createHref="/skills/studio/new"
+        configureHref="/skills/studio/s1"
         onNewConversation={vi.fn()}
       />,
     );
@@ -210,8 +206,8 @@ describe("SkillsBar", () => {
         skills={[makeSkill()]}
         activeSkillId="skill-1"
         isLoading={false}
-        onCreateClick={vi.fn()}
-        onConfigureClick={vi.fn()}
+        createHref="/skills/studio/new"
+        configureHref="/skills/studio/s1"
         onNewConversation={vi.fn()}
       />
     );

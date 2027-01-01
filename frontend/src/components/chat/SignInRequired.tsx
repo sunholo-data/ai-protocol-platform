@@ -36,7 +36,7 @@ export function SignInRequired({ skillName }: SignInRequiredProps) {
       <SignInButton />
       <Link
         href="/"
-        className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+        className="font-mono text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
       >
         ← Back to homepage
       </Link>

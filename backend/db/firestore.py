@@ -12,6 +12,7 @@ When ``LOCAL_MODE=1`` is set the client is the in-memory drop-in from
 from __future__ import annotations
 
 import logging
+import threading
 from typing import Any
 
 from google.cloud import firestore
@@ -22,6 +23,7 @@ from config.local_mode import is_local_mode
 logger = logging.getLogger(__name__)
 
 _client: Any | None = None
+_client_lock = threading.Lock()
 
 
 def get_client() -> Any:
@@ -30,18 +32,28 @@ def get_client() -> Any:
     Returns ``InMemoryFirestoreClient`` when LOCAL_MODE is on, else the
     real ``google.cloud.firestore.Client``. The return type is ``Any`` so
     callers don't need to import both; the public API surface is the same.
+
+    Created under a lock: two threads arriving first together each built their
+    own client, and in LOCAL_MODE each client is a separate, empty database.
     """
     global _client
-    if _client is None:
-        if is_local_mode():
-            from db.firestore_inmemory import InMemoryFirestoreClient
+    client = _client
+    if client is None:
+        with _client_lock:
+            client = _client
+            if client is None:
+                client = _client = _new_client()
+    return client
 
-            logger.info("LOCAL_MODE=1 — using InMemoryFirestoreClient (no GCP)")
-            _client = InMemoryFirestoreClient()
-        else:
-            project = resolve_gcp_project()
-            _client = firestore.Client(project=project) if project else firestore.Client()
-    return _client
+
+def _new_client() -> Any:
+    if is_local_mode():
+        from db.firestore_inmemory import InMemoryFirestoreClient
+
+        logger.info("LOCAL_MODE=1 — using InMemoryFirestoreClient (no GCP)")
+        return InMemoryFirestoreClient()
+    project = resolve_gcp_project()
+    return firestore.Client(project=project) if project else firestore.Client()
 
 
 def _reset_client_for_testing() -> None:

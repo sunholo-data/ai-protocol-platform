@@ -51,6 +51,18 @@ describe("HelpGate", () => {
     expect(screen.queryByText("guide content")).toBeNull();
   });
 
+  it("while auth loads: a page skeleton announced as loading", () => {
+    auth.loading = true;
+    render(
+      <HelpGate>
+        <p>guide content</p>
+      </HelpGate>,
+    );
+    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
+    expect(screen.queryByText("guide content")).toBeNull();
+    auth.loading = false;
+  });
+
   it("signed in: the guide", () => {
     auth.user = { uid: "u1" };
     render(

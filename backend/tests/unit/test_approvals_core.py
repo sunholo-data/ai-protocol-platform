@@ -190,4 +190,5 @@ def test_request_view_is_what_clients_render(provider):
         "expires_at": row.expires_at,
         "state": "pending",
         "session_id": "s1",
+        "options": [],
     }

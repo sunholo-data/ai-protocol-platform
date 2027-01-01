@@ -25,7 +25,7 @@ from config.gcp import PLACEHOLDER_PROJECT, resolve_gcp_project
 from config.models import default_model
 
 # Fallback project keeps module import working on CI runners (no env vars, no
-# ADC) — the resolver returns None there. v6.19.0 (AIPLA #42): the default used
+# ADC) — the resolver returns None there. v6.19.0 (fork feedback #42): the default used
 # to be Aitana's own dev project, which pointed every fork at OUR project unless
 # they knew to override it. There is no brand default now; a placeholder that is
 # obviously not a real project is safer than a real one that belongs to someone

@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { fetchWithAuth } from "@/lib/apiClient";
 import { SignInRequired } from "@/components/chat/SignInRequired";
 import { PageLoading } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 
 type GroupTag = {
   id: string;
@@ -218,36 +219,42 @@ export default function GroupsPage() {
         <div className="grid gap-2">
           <input
             className="rounded-md border px-3 py-2 text-sm"
+            aria-label="Tag id"
             placeholder="tag id (e.g. finance-team, beta-tester)"
             value={id}
             onChange={(e) => setId(e.target.value)}
           />
           <input
             className="rounded-md border px-3 py-2 text-sm"
+            aria-label="Label"
             placeholder="label (human name)"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
           />
           <input
             className="rounded-md border px-3 py-2 text-sm"
+            aria-label="Description"
             placeholder="description — what holding this tag grants"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
           <input
             className="rounded-md border px-3 py-2 text-sm"
+            aria-label="Grants"
             placeholder="grants (comma-separated skill slugs / capabilities)"
             value={grants}
             onChange={(e) => setGrants(e.target.value)}
           />
           <div className="flex justify-end">
-            <button
+            <Button
               onClick={upsert}
-              disabled={busy || !id.trim()}
-              className="rounded-md border px-3 py-2 text-sm hover:bg-muted/40 disabled:opacity-50"
+              disabled={!id.trim()}
+              pending={busy}
+              pendingLabel="Saving…"
+              className="px-3 font-normal"
             >
-              {busy ? "Saving…" : "Save tag"}
-            </button>
+              Save tag
+            </Button>
           </div>
         </div>
         {notice && <p className="mt-2 text-xs text-muted-foreground">{notice}</p>}

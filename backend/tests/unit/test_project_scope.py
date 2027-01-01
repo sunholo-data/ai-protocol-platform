@@ -116,7 +116,7 @@ def test_session_index_stamps_and_returns_the_project(monkeypatch):
 
 def _wrap(ctx, monkeypatch, *, instructions="", docs=None, total=None):
     monkeypatch.setattr("db.projects.get_user_instructions", lambda uid: instructions)
-    docs = docs if docs is not None else [{"originalFilename": "EDP.pdf"}, {"originalFilename": "LEAP.pdf"}]
+    docs = docs if docs is not None else [{"originalFilename": "Orion.pdf"}, {"originalFilename": "LEAP.pdf"}]
     monkeypatch.setattr("db.projects.list_project_documents", lambda uid, pid, page_size=50: (docs[:page_size], None))
     monkeypatch.setattr(
         "db.projects.count_project_documents", lambda uid, pid: total if total is not None else len(docs)
@@ -128,7 +128,7 @@ def test_project_block_follows_your_instructions(projects, monkeypatch):
     out = _wrap(_ctx("p1"), monkeypatch, instructions="Answer in Spanish.")
     mine, proj = out.index("<user_instructions>"), out.index("This chat is in the user's project")
     assert mine < proj
-    assert "<project_documents>\n- EDP.pdf\n- LEAP.pdf\n</project_documents>" in out
+    assert "<project_documents>\n- Orion.pdf\n- LEAP.pdf\n</project_documents>" in out
     assert "<project_instructions>\nQuote clause numbers.\n</project_instructions>" in out
 
 
@@ -300,14 +300,14 @@ def test_list_documents_defaults_to_the_project(projects, monkeypatch):
 
     monkeypatch.setattr(
         "db.projects.list_project_documents",
-        lambda uid, pid, page_size=50: ([{"id": "d1", "originalFilename": "EDP.pdf", "parseStatus": "parsed"}], None),
+        lambda uid, pid, page_size=50: ([{"id": "d1", "originalFilename": "Orion.pdf", "parseStatus": "parsed"}], None),
     )
     out = asyncio.run(list_documents(tool_context=_ctx("p1")))
     assert "This chat is in the project “Iberia portfolio review”" in out
-    assert "EDP.pdf" in out
+    assert "Orion.pdf" in out
     # Strict: no way out of the project from inside it (Mark, 2026-10-20).
     assert 'project="all"' not in out
     assert "never look elsewhere" in out
     for wider in ("all", "*", "Some other project"):
         out = asyncio.run(list_documents(project=wider, tool_context=_ctx("p1")))
-        assert "EDP.pdf" in out and "This chat is in the project" in out
+        assert "Orion.pdf" in out and "This chat is in the project" in out

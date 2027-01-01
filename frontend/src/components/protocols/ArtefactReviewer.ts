@@ -1,7 +1,7 @@
 // Pluggable artefact-render content review hook.
 //
 // Sprint 2.13 (v6.2.0). The Protocol is consulted before any MCP-app
-// artefact is rendered. Forks plug their own reviewer (e.g. AIPLA's
+// artefact is rendered. Forks plug their own reviewer (e.g. The education fork's
 // static-analysis ruleset); the platform ships a permissive default
 // — existing demos render unchanged.
 //

@@ -21,6 +21,7 @@ import {
   ValidationVerdicts,
 } from "./tenantAdmin";
 import { useConfirm } from "@/components/ui/confirm";
+import { Button } from "@/components/ui/button";
 
 interface Draft {
   display_name: string;
@@ -244,20 +245,23 @@ export function TenantEditor({
       )}
 
       <div className="mt-4 flex items-center gap-2">
-        <button
-          className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-60"
+        <Button
+          variant="primary"
+          className="h-8 px-3 font-normal"
           onClick={() => void save()}
-          disabled={saving}
+          pending={saving}
+          pendingLabel="Saving…"
         >
-          {saving ? "Saving…" : "Save"}
-        </button>
-        <button
-          className="rounded-md border px-3 py-1.5 text-sm disabled:opacity-60"
+          Save
+        </Button>
+        <Button
+          className="h-8 px-3 font-normal"
           onClick={() => void validate()}
-          disabled={validating}
+          pending={validating}
+          pendingLabel="Validating…"
         >
-          {validating ? "Validating…" : "Validate"}
-        </button>
+          Validate
+        </Button>
         <button className="rounded-md border px-3 py-1.5 text-sm" onClick={onCancel}>
           Cancel
         </button>

@@ -34,9 +34,9 @@ Every skill has one of five settings. Whatever the setting, the skill's owner ca
 |---|---|
 | **Private — only you (the owner)** | Only the person who made it. New skills start here. |
 | **Tagged — users who hold a group tag** | Anyone in at least one of the listed [groups](#what-a-group-is). |
-| **Domain — users of an email domain** | Everyone who signs in with an email address at that domain, for example everyone at `yourcompany.com`. |
+| **Domain — everyone signed in with an email at a domain (e.g. your organisation)** | Everyone who signs in with an email address at that domain, for example everyone at `yourcompany.com`. It starts on your own domain. |
 | **Specific — a list of emails** | Only the people whose email addresses are listed. |
-| **Public — anyone (listed in the marketplace)** | Anyone at all, including people who aren't signed in. |
+| **Public — anyone, without signing in (listed in the marketplace)** | Anyone at all, including people who aren't signed in. Its name, description and instructions are listed in the marketplace, so you are asked to confirm first. |
 
 Built-in skills come with {{appName}} and are set up by its administrators, usually for a group or your whole organisation. You can use them, but you can't change them. To adapt one, make your own copy: see [When the skill isn't yours to change](folders.md#when-the-skill-isnt-yours-to-change).
 

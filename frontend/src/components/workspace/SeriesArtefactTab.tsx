@@ -29,6 +29,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import { useSurfaceState } from "@/providers/SurfaceRegistry";
 import { useFormat, type Formatter } from "@/i18n";
 
@@ -39,6 +40,8 @@ interface AxisDecl {
   label?: string;
   type?: string;
   unit?: string;
+  /** IANA zone a time axis is read in. Absent means UTC. */
+  timeZone?: string;
 }
 
 /** An uncertainty band around a series — the two edge columns are read from the
@@ -60,6 +63,8 @@ interface SeriesRoot {
   rows?: Record<string, unknown>[];
   stats?: { avg?: number | null; min?: number | null; max?: number | null } | null;
   sourceUri?: string;
+  /** The server knows these values are faulty; shown above everything else. */
+  warning?: string;
   startDate?: string;
   endDate?: string;
   rowCount?: number;
@@ -141,14 +146,45 @@ function fmtTick(v: number, format?: string): string {
   return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100);
 }
 
-/** Deterministic, UTC, locale-independent x labels (a locale formatter makes
+/** `YYYY-MM-DD HH:mm:ss` plus the zone's short name, in the zone the server
+ *  declared — never the reader's own, so everyone sees the same hour. Fixed
+ *  locale, for the same reason. No zone, or an unknown one, means UTC. */
+function zonedTime(ms: number, timeZone?: string): { text: string; zone: string } {
+  if (timeZone) {
+    try {
+      // Reads the clock parts for an ISO-style stamp, so no language is involved;
+      // en-GB because it names European zones "CET"/"CEST" rather than "GMT+2".
+      // eslint-disable-next-line no-restricted-syntax
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+        timeZoneName: "short",
+      }).formatToParts(ms);
+      const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+      return {
+        text: `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`,
+        zone: get("timeZoneName"),
+      };
+    } catch {
+      // Unknown zone name: fall through to UTC, which is labelled as such.
+    }
+  }
+  return { text: new Date(ms).toISOString().slice(0, 19).replace("T", " "), zone: "UTC" };
+}
+
+/** Deterministic, locale-independent x labels (a locale formatter makes
  *  tests flaky and the label ambiguous across the reader's timezone). */
-function fmtX(v: number, type: string | undefined, spanMs: number): string {
+function fmtX(v: number, type: string | undefined, spanMs: number, timeZone?: string): string {
   if (type !== "time") return fmtTick(v);
-  const d = new Date(v);
-  const iso = d.toISOString();
-  if (spanMs > 3 * 24 * 3600 * 1000) return iso.slice(5, 10); // MM-DD
-  return iso.slice(11, 16); // HH:mm
+  const { text } = zonedTime(v, timeZone);
+  if (spanMs > 3 * 24 * 3600 * 1000) return text.slice(5, 10); // MM-DD
+  return text.slice(11, 16); // HH:mm
 }
 
 /** Nice round tick values across [min,max]. */
@@ -202,6 +238,7 @@ interface ColumnDecl {
   label: string;
   unit?: string;
   type?: string;
+  timeZone?: string;
 }
 
 /** Coerce a raw cell value into something sortable: a number, a string, or
@@ -247,7 +284,10 @@ function fmtCell(fmt: Formatter, v: unknown, col: ColumnDecl): string {
   if (v == null) return "—";
   if (col.type === "time") {
     const t = Date.parse(String(v));
-    if (Number.isFinite(t)) return `${new Date(t).toISOString().slice(0, 19).replace("T", " ")} UTC`;
+    if (Number.isFinite(t)) {
+      const { text, zone } = zonedTime(t, col.timeZone);
+      return `${text} ${zone}`;
+    }
   }
   const n = toNum(v);
   if (n != null) return fmtValue(fmt, n, col.unit);
@@ -441,7 +481,7 @@ export function SeriesArtefactTab({ surfaceId, className }: { surfaceId: string;
       seen.add(key);
       cols.push({ key, label, ...extra });
     };
-    if (xDecl?.key) push(String(xDecl.key), xDecl.label || String(xDecl.key), { type: xDecl.type });
+    if (xDecl?.key) push(String(xDecl.key), xDecl.label || String(xDecl.key), { type: xDecl.type, timeZone: xDecl.timeZone });
     for (const d of yDecls) push(String(d.key), d.label || String(d.key), { unit: d.unit });
     for (const b of Array.isArray(root?.bands) ? root.bands : []) {
       if (b?.lower) push(String(b.lower), String(b.lower));
@@ -550,6 +590,16 @@ export function SeriesArtefactTab({ surfaceId, className }: { surfaceId: string;
         <p className="truncate text-xs text-muted-foreground">
           {yDecls.map((d) => d.label || d.key).join(" · ")}
           {unit ? ` (${unit})` : ""} by {xDecl.label}
+        </p>
+      )}
+      {root?.warning && (
+        <p
+          role="note"
+          data-testid="series-warning"
+          className="mt-2 flex items-start gap-2 rounded-md border border-amber-500/50 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {root.warning}
         </p>
       )}
     </div>
@@ -688,7 +738,7 @@ export function SeriesArtefactTab({ surfaceId, className }: { surfaceId: string;
                 textAnchor={i === 0 ? "start" : i === xs.length - 1 ? "end" : "middle"}
                 className="fill-muted-foreground text-[11px] tabular-nums"
               >
-                {fmtX(xs[i], xDecl?.type, chart.xSpan)}
+                {fmtX(xs[i], xDecl?.type, chart.xSpan, xDecl?.timeZone)}
               </text>
             ))}
 
@@ -780,7 +830,7 @@ export function SeriesArtefactTab({ surfaceId, className }: { surfaceId: string;
               transform: chart.px(xs[hoverRow]) > W / 2 ? "translateX(-105%)" : "translateX(5%)",
             }}
           >
-            <div className="font-medium text-foreground">{fmtX(xs[hoverRow], xDecl?.type, 0)}</div>
+            <div className="font-medium text-foreground">{fmtX(xs[hoverRow], xDecl?.type, 0, xDecl?.timeZone)}</div>
             {chart.paths.map((s) => (
               <div key={s.key} className="flex items-center gap-1.5 text-muted-foreground">
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.color }} aria-hidden="true" />

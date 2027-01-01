@@ -60,7 +60,7 @@ case "${1:-all}" in
     ;;
   safety)
     python3 scripts/check_local_mode_safety.py
-    # Footgun guards ported from the AIPLA fork (platform-source#6, 2026-09-08)
+    # Footgun guards ported from the education fork (platform-source#6, 2026-09-08)
     # and wired here on 2026-11-05: until then the scripts existed in this repo
     # but nothing ran them. Each one exists because its bug shipped once.
     bash scripts/check-auth-dispatcher.sh        # route imports the Firebase-only get_current_user

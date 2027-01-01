@@ -43,7 +43,7 @@ fi
 #     There a file is customer-owned exactly when the sanitizer deletes it —
 #     the first version of this script used a regex and flagged the NDA bundle
 #     and docs/design/v5.0.0/ as "template content" when both are deleted
-#     outright. (Aitana, AIPLA.)
+#     outright. (Aitana, the education fork.)
 #  2. Every other fork (the sanitizer is customer-owned, so upstream never
 #     ships it) asks UPSTREAM instead: a path that exists at $UPSTREAM_REF is
 #     template content; a NEW path is template content unless it matches one of

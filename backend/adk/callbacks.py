@@ -40,7 +40,7 @@ from adk.a2ui_result_render import (
     render_for_emit,
 )
 from auth.access_context import AccessContext
-from auth.admin_roles import is_resident_user
+from auth.admin_roles import is_platform_admin, is_resident_user
 from auth.permissions import ToolPermissionDenied, can_use_tool
 from db.chat_sessions import add_session_documents, get_session_index
 from db.models.access import AccessControl
@@ -103,6 +103,11 @@ _INTERNAL_CONTROL_TOOLS = frozenset({"transfer_to_agent"})
 # role-scoped tool is one entry, not a second mechanism.
 _ROLE_GATED_TOOLS = frozenset({"ask_assistant"})
 
+# Tools that read the OPERATOR's own data rather than a user's — the deployment's
+# cloud bill. Platform admins only, whatever the email/domain policy says: a
+# skill that lists one is not enough, because skills can be copied and shared.
+_PLATFORM_ADMIN_TOOLS = frozenset({"billing_report"})
+
 
 def make_permission_enforcer(
     user_email: str,
@@ -149,6 +154,15 @@ def make_permission_enforcer(
                 "error": (
                     "You do not have a resident assistant. It is granted per user — "
                     "ask a platform or tenant administrator for the 'resident-user' role."
+                ),
+                "eligible": False,
+            }
+        if tool_name in _PLATFORM_ADMIN_TOOLS and not is_platform_admin(tags):
+            logger.info("perm: %s not a platform admin (tool=%s)", user_email, tool_name)
+            return {
+                "error": (
+                    "Cloud cost data is limited to platform administrators. "
+                    "Ask a platform administrator if you need these figures."
                 ),
                 "eligible": False,
             }
@@ -558,7 +572,7 @@ async def _save_image_artifact(callback_context: Any, doc_id: str, uid: str | No
     so a model that can see was answering from a caption. The JSON artifact
     stays (orphan probe, citations); this adds the picture beside it, and the
     injector sends both. Best-effort: False (logged) when the document is not
-    an image or its bytes cannot be read. Same shape as cphu-aipla-app 1.1.122.
+    an image or its bytes cannot be read. Same shape as the education fork's fix.
     """
     from google.genai.types import Blob, Part
 
@@ -602,11 +616,17 @@ def make_document_loader() -> Any:
 
         document_ids: list[str] = list(state.get("document_ids") or [])
 
+        # A Drive copy changed in Drive since it was last checked: bring it up to
+        # date before the model reads it (google-drive-import.md "Freshness").
+        from tools.documents.drive_import import refresh_attached
+
+        refreshed = await refresh_attached(_resolve_user_id(callback_context, state), document_ids)
+
         if _RAG_DOCUMENTS_ENABLED:
             await _rag_loader(callback_context, state, document_ids)
             return
 
-        loaded_raw: list[str] = list(state.get(_STATE_DOCS_LOADED) or [])
+        loaded_raw: list[str] = [d for d in state.get(_STATE_DOCS_LOADED) or [] if d not in refreshed]
 
         # WARNING level (not INFO) so this single forensic line surfaces in
         # .dev-logs/backend.log without re-configuring Python's root logger.

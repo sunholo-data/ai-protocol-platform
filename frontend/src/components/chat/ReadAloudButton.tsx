@@ -3,7 +3,7 @@
 /**
  * ReadAloudButton — click-to-play TTS control for assistant messages.
  *
- * v6.6.0 M2 (ported from the AIPLA fork). Each assistant turn in the chat
+ * v6.6.0 M2 (ported from the education fork). Each assistant turn in the chat
  * renders one of these. Click to hear the message spoken; click again to
  * stop. Auto-read is explicitly enabled only for newly completed replies.
  *

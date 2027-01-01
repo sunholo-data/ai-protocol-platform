@@ -1,5 +1,10 @@
+// The Google OAuth callback redirects here with ?connected=google or
+// ?connect_error=<code>; the Google account section shows a notice for either,
+// then the params are dropped so a reload doesn't repeat it.
 "use client";
 
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { SignInRequired } from "@/components/chat/SignInRequired";
 import { MemoryList } from "@/components/memory/MemoryList";
@@ -10,6 +15,7 @@ import { VoiceAndAlerts } from "@/components/settings/VoiceAndAlerts";
 import { PageLoading } from "@/components/ui/skeleton";
 import { LanguageSection, useShowLanguageSection } from "@/components/settings/LanguageSwitch";
 import { useT } from "@/i18n";
+import { GoogleDriveConnection, useGoogleOffered } from "@/components/settings/GoogleDriveConnection";
 
 const SECTIONS = [
   { id: "language", label: "navLanguage" },
@@ -25,12 +31,36 @@ const SECTIONS = [
  * (/settings/instructions, /memory, /mcp) redirect to their section.
  */
 export default function SettingsPage() {
+  // useSearchParams needs a Suspense boundary for the static build.
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <Settings />
+    </Suspense>
+  );
+}
+
+function Settings() {
   const { user, loading } = useAuth();
-  const showModels = useShowModelsSection();
-  const showLanguage = useShowLanguageSection();
-  const t = useT("SettingsPage");
   if (!loading && !user) return <SignInRequired />;
   if (loading || !user) return <PageLoading />;
+  // Mounted only once signed in: its requests would go out without a token before that.
+  return <SettingsBody />;
+}
+
+function SettingsBody() {
+  const params = useSearchParams();
+  const connected = params.get("connected");
+  const connectError = params.get("connect_error");
+  useEffect(() => {
+    if (connected || connectError) window.history.replaceState(null, "", "/settings");
+  }, [connected, connectError]);
+  const showModels = useShowModelsSection();
+  const showLanguage = useShowLanguageSection();
+  const googleOffered = useGoogleOffered();
+  // Coming back from Google, always show the section: it carries the outcome.
+  const [fromGoogle] = useState(Boolean(connected || connectError));
+  const t = useT("SettingsPage");
+  const tDrive = useT("GoogleDriveConnection");
   return (
     <div className="mx-auto flex w-full max-w-4xl gap-10 px-4 py-8 md:px-6">
       <nav aria-label={t("navLabel")} className="hidden w-44 shrink-0 md:block">
@@ -74,6 +104,18 @@ export default function SettingsPage() {
         <ModelsSection />
 
         <McpTokensSection />
+
+        {(googleOffered || fromGoogle) && (
+          <section id="google-drive" aria-labelledby="google-drive-title" className="scroll-mt-6">
+            <h2 id="google-drive-title" className="text-lg font-semibold text-foreground">
+              {tDrive("sectionTitle")}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{tDrive("sectionBody")}</p>
+            <div className="mt-3">
+              <GoogleDriveConnection connected={connected} connectError={connectError} />
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );

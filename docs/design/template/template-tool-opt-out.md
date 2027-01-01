@@ -7,7 +7,7 @@
 **Dependencies**: None  
 **Created**: 2026-05-21  
 **Last Updated**: 2026-06-05  
-**Source items**: #22 #25 (CPH Uni AIPLA upstream feedback)
+**Source items**: #22 #25 (education-fork upstream feedback)
 
 > **Implementation status (2026-06-05):** Both items are shipped in the platform repo:
 > - `A2uiToolConfig.enabled: bool = True` field at [backend/adk/a2ui.py:158-167](../../../backend/adk/a2ui.py#L158-L167)
@@ -26,7 +26,7 @@ every skill it builds — regardless of what that skill declares in `SKILL.md`:
 - **Item #22:** `make_a2ui_toolset(...)` is appended to every skill even when the skill
   declares `tools: []`. A chat-only skill that explicitly opts out of tools still gets
   `send_a2ui_json_to_client` wired up. Models with tool-to-suggestion bias call it
-  unprompted: the first deploy of AIPLA's `problem-set-hints` produced a
+  unprompted: the first deploy of the education fork's `problem-set-hints` produced a
   "projectile_motion_dashboard" A2UI surface on a "hi" greeting, followed by a
   `Surface already exists` error on the second turn.
 
@@ -143,14 +143,14 @@ class ToolConfigs(BaseModel):
     # mcp, search already present
 ```
 
-### AIPLA source commits
+### education-fork source commits
 
-- `A2uiToolConfig.enabled` field: AIPLA `backend/adk/a2ui.py` (commit TBD-after-push)
-- Factory gate for A2UI: AIPLA `backend/adk/agent.py` (same commit)
-- Tests: AIPLA `backend/tests/unit/test_skill_config_a2ui_surface.py` (5 new cases)
+- `A2uiToolConfig.enabled` field: education-fork `backend/adk/a2ui.py` (commit TBD-after-push)
+- Factory gate for A2UI: education-fork `backend/adk/agent.py` (same commit)
+- Tests: education-fork `backend/tests/unit/test_skill_config_a2ui_surface.py` (5 new cases)
   + `backend/tests/unit/test_create_agent.py` (2 new cases on factory gate)
-- `defaults` flags: AIPLA follow-up commit (same session)
-- Tests: AIPLA `backend/tests/unit/test_create_agent.py` (2 new cases on defaults flags)
+- `defaults` flags: education-fork follow-up commit (same session)
+- Tests: education-fork `backend/tests/unit/test_create_agent.py` (2 new cases on defaults flags)
 
 ## Implementation Plan
 
@@ -158,16 +158,16 @@ This is a sync, not new work. Steps:
 
 | Step | Description | Effort |
 |------|-------------|--------|
-| 1 | Cherry-pick / port A2UI `enabled` field + factory gate from AIPLA | 1h |
-| 2 | Cherry-pick / port `defaults` flags + factory gates from AIPLA | 1h |
-| 3 | Port AIPLA tests (7 total) + verify against template's test suite | 1h |
+| 1 | Cherry-pick / port A2UI `enabled` field + factory gate from the education fork | 1h |
+| 2 | Cherry-pick / port `defaults` flags + factory gates from the education fork | 1h |
+| 3 | Port education-fork tests (7 total) + verify against template's test suite | 1h |
 | 4 | Update `docs/design/template/` SEQUENCE.md status | 0.25h |
 
 **Total: ~3h ≈ 0.5d**
 
 ## Testing Strategy
 
-All tests are ported from AIPLA — see commit references above. Key cases:
+All tests are ported from the education fork — see commit references above. Key cases:
 
 - `test_create_agent.py`:
   - `toolConfigs.a2ui.enabled: false` → `send_a2ui_json_to_client` NOT in tool names.

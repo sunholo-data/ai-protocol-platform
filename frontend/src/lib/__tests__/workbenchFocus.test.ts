@@ -5,7 +5,13 @@
 // the one that made a deliberate Workspace click appear not to register.
 
 import { describe, expect, it } from "vitest";
-import { forgetFocusedResult, nextFocusedResult, requestWorkbenchFocus, subscribeWorkbenchFocus } from "@/lib/workbenchFocus";
+import {
+  forgetFocusedResult,
+  nextFocusedResult,
+  releaseUpdatedResults,
+  requestWorkbenchFocus,
+  subscribeWorkbenchFocus,
+} from "@/lib/workbenchFocus";
 
 describe("nextFocusedResult", () => {
   it("focuses the first result to arrive", () => {
@@ -70,5 +76,42 @@ describe("requestWorkbenchFocus", () => {
     unsubscribe();
     requestWorkbenchFocus("workspace");
     expect(got).toEqual(["daneel_approvals"]);
+  });
+});
+
+describe("releaseUpdatedResults", () => {
+  // What ChatShell does each render: release what a turn changed, then focus.
+  function focus(entries: { surfaceId: string; updatedAt: number }[], last: Map<string, number>, seen: Set<string>) {
+    const byChange = [...entries].sort((a, b) => a.updatedAt - b.updatedAt);
+    releaseUpdatedResults(byChange, last, seen);
+    return nextFocusedResult(byChange.map((e) => e.surfaceId), seen);
+  }
+
+  it("brings back a result a turn changed, over a newer arrival changed earlier", () => {
+    const last = new Map<string, number>();
+    const seen = new Set<string>();
+    expect(focus([{ surfaceId: "timesheets", updatedAt: 1 }], last, seen)).toBe("timesheets");
+    // The user moves elsewhere; nothing changes, nothing steals focus.
+    expect(focus([{ surfaceId: "timesheets", updatedAt: 1 }], last, seen)).toBeNull();
+    // One turn opens Knowledge sources, then updates the timesheet review: the
+    // review is what the turn was about (2026-12-03).
+    expect(
+      focus(
+        [
+          { surfaceId: "timesheets", updatedAt: 3 },
+          { surfaceId: "knowledge_sources", updatedAt: 2 },
+        ],
+        last,
+        seen,
+      ),
+    ).toBe("timesheets");
+  });
+
+  it("does not re-focus a result that blinks out and back unchanged", () => {
+    const last = new Map<string, number>();
+    const seen = new Set<string>();
+    expect(focus([{ surfaceId: "timesheets", updatedAt: 1 }], last, seen)).toBe("timesheets");
+    expect(focus([], last, seen)).toBeNull();
+    expect(focus([{ surfaceId: "timesheets", updatedAt: 1 }], last, seen)).toBeNull();
   });
 });

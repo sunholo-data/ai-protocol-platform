@@ -95,9 +95,18 @@ async def upload_document(
         raise HTTPException(
             status_code=404, detail={"code": "PROJECT_NOT_FOUND", "message": "That project no longer exists."}
         )
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "EMPTY_FILE",
+                "message": "This file is empty (0 bytes). If it is stored in OneDrive or SharePoint, download it locally before uploading.",
+            },
+        )
     return await ingest_document(
         user=user,
-        file_bytes=await file.read(),
+        file_bytes=file_bytes,
         filename=file.filename or "",
         content_type=file.content_type,
         folder_id=folder_id,

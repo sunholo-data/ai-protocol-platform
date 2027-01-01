@@ -11,10 +11,12 @@
  * modes, so this works across all auth modes without branching.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useAdminScope } from "@/hooks/useAdminScope";
 import { useAuth } from "@/contexts/AuthContext";
+import { FLOATING_SURFACE } from "@/lib/surfaces";
 import { headerControl } from "./headerControls";
 import { CircleHelp, FolderKanban, LogOut, Settings, Shield } from "lucide-react";
 
@@ -28,7 +30,7 @@ const LINKS: { href: string; label: string; icon: ReactNode; admin?: boolean }[]
 ];
 
 const ROW =
-  "flex min-h-[44px] w-full items-center gap-3 rounded-[var(--radius)] px-3 text-left text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none md:min-h-[36px]";
+  "flex min-h-[44px] w-full items-center gap-3 rounded-[var(--radius)] px-3 text-left text-sm text-foreground outline-none hover:bg-muted data-[highlighted]:bg-muted md:min-h-[36px]";
 
 export function UserMenu() {
   const { user, loading, signIn, signOut } = useAuth();
@@ -39,43 +41,6 @@ export function UserMenu() {
   // GET /api/admin/clients (a platform-only DATA endpoint), which is exactly
   // why a tenant-admin holder never saw this link.
   const { isAdmin } = useAdminScope(open);
-  const ref = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  // Keyboard: focus moves into the menu when it opens, arrows move between
-  // items, Esc closes and returns focus to the avatar.
-  useEffect(() => {
-    if (open) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-  }, [open]);
-  const onMenuKeyDown = (e: React.KeyboardEvent) => {
-    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    const go = (n: number) => items[(n + items.length) % items.length]?.focus();
-    if (e.key === "ArrowDown") (e.preventDefault(), go(i + 1));
-    else if (e.key === "ArrowUp") (e.preventDefault(), go(i - 1));
-    else if (e.key === "Home") (e.preventDefault(), go(0));
-    else if (e.key === "End") (e.preventDefault(), go(items.length - 1));
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    function onDocClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    function onEsc(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    }
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onEsc);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onEsc);
-    };
-  }, [open]);
 
   if (loading) {
     return <div className="h-11 w-11 shrink-0 animate-pulse rounded-full bg-muted md:h-9 md:w-9" />;
@@ -96,63 +61,59 @@ export function UserMenu() {
   const name = user.displayName || user.email || "Account";
   const initial = (user.displayName || user.email || "?").charAt(0).toUpperCase();
 
+  // Radix owns the menu keyboard model: focus moves in on open, arrows,
+  // Home/End and typeahead move between items, Esc and outside clicks close
+  // and return focus to the avatar.
   return (
-    <div ref={ref} className="relative shrink-0">
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label="Account menu"
-        className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-sm font-medium text-muted-foreground hover:ring-2 hover:ring-primary/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9 md:w-9"
-      >
-        {user.photoURL ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={user.photoURL} alt={name} className="h-full w-full object-cover" />
-        ) : (
-          <span aria-hidden>{initial}</span>
-        )}
-      </button>
-
-      {open && (
-        <div
-          ref={menuRef}
-          role="menu"
+    <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+      <DropdownMenu.Trigger asChild>
+        <button
+          type="button"
+          aria-label="Account menu"
+          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-sm font-medium text-muted-foreground hover:ring-2 hover:ring-primary/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9 md:w-9"
+        >
+          {user.photoURL ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={user.photoURL} alt={name} className="h-full w-full object-cover" />
+          ) : (
+            <span aria-hidden>{initial}</span>
+          )}
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={8}
           aria-label="Account"
-          onKeyDown={onMenuKeyDown}
-          className="absolute right-0 top-full z-50 mt-2 w-64 rounded-[var(--radius)] border border-border bg-popover p-1 shadow-lg motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150"
+          className={`${FLOATING_SURFACE} w-64 p-1 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150`}
         >
           <div className="border-b px-3 py-2">
-            <p className="truncate text-sm font-medium text-foreground">
+            <p className="truncate text-sm font-medium text-foreground" title={user.displayName || undefined}>
               {user.displayName || "Signed in"}
             </p>
             {user.email && (
-              <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+              <p className="truncate text-xs text-muted-foreground" title={user.email}>
+                {user.email}
+              </p>
             )}
           </div>
           {LINKS.filter((l) => !l.admin || isAdmin).map((l) => (
-            <Link key={l.href} href={l.href} role="menuitem" onClick={() => setOpen(false)} className={`mt-1 ${ROW}`}>
-              <span className="text-muted-foreground" aria-hidden>
-                {l.icon}
-              </span>
-              {l.label}
-            </Link>
+            <DropdownMenu.Item key={l.href} asChild>
+              <Link href={l.href} className={`mt-1 ${ROW}`}>
+                <span className="text-muted-foreground" aria-hidden>
+                  {l.icon}
+                </span>
+                {l.label}
+              </Link>
+            </DropdownMenu.Item>
           ))}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              void signOut();
-            }}
-            className={`mt-1 border-t border-border ${ROW}`}
-          >
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item onSelect={() => void signOut()} className={ROW}>
             <LogOut className="h-4 w-4 text-muted-foreground" aria-hidden />
             Sign out
-          </button>
-        </div>
-      )}
-    </div>
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

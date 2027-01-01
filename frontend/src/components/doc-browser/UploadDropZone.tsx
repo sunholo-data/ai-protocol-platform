@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { useT } from "@/i18n";
 import { getIdToken } from "@/lib/firebase";
 import { notifyDocumentsChanged } from "@/lib/documentEvents";
 import {
@@ -174,6 +175,27 @@ function UploadPct({ pct, onCancel }: { pct: number; onCancel: () => void }) {
   );
 }
 
+/** Failed uploads stay until the user dismisses them, so none is missed. */
+function UploadErrors({ errors, onDismiss }: { errors: UploadProgress[]; onDismiss: (filename: string) => void }) {
+  const t = useT("UploadErrors");
+  return errors.map((p) => (
+    <div key={p.filename} className="flex items-start justify-between gap-2 text-xs text-destructive">
+      <p role="alert" className="min-w-0 break-words">
+        {p.filename}: {p.error}
+      </p>
+      <button
+        type="button"
+        onClick={() => onDismiss(p.filename)}
+        aria-label={t("dismissFor", { filename: p.filename })}
+        title={t("dismiss")}
+        className="-my-1 shrink-0 rounded px-2 py-1 text-sm leading-none text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        ×
+      </button>
+    </div>
+  ));
+}
+
 export function UploadDropZone({
   folderId = "",
   skillId = "",
@@ -207,6 +229,10 @@ export function UploadDropZone({
       next[idx] = { ...next[idx], ...patch };
       return next;
     });
+  }
+
+  function dismissError(filename: string) {
+    setProgress((prev) => prev.filter((p) => !(p.filename === filename && p.status === "error")));
   }
 
   async function uploadFile(file: File) {
@@ -356,7 +382,7 @@ export function UploadDropZone({
       type="file"
       multiple
       className="hidden"
-      accept=".pdf,.docx,.pptx,.xlsx,.odt,.odp,.ods,.epub,.eml,.mbox,.html,.htm,.md,.csv,.txt,.png,.jpg,.jpeg,.tex,.mp4,.m4v,.mov,.webm,.mp3,.wav,.m4a,.ogg,.flac"
+      accept=".pdf,.doc,.docx,.pptx,.xlsx,.odt,.odp,.ods,.epub,.eml,.mbox,.html,.htm,.md,.csv,.txt,.png,.jpg,.jpeg,.tex,.mp4,.m4v,.mov,.webm,.mp3,.wav,.m4a,.ogg,.flac"
       onChange={onInputChange}
     />
   );
@@ -403,11 +429,7 @@ export function UploadDropZone({
                 <UploadPct pct={p.pct} onCancel={() => cancelRef.current.get(p.filename)?.()} />
               </div>
             ))}
-            {errors.map((p) => (
-              <p key={p.filename} role="alert" className="text-destructive">
-                {p.filename}: {p.error}
-              </p>
-            ))}
+            <UploadErrors errors={errors} onDismiss={dismissError} />
           </div>
         ) : null}
       </>
@@ -442,11 +464,7 @@ export function UploadDropZone({
                 <UploadPct pct={p.pct} onCancel={() => cancelRef.current.get(p.filename)?.()} />
               </div>
             ))}
-            {errors.map((p) => (
-              <p key={p.filename} className="text-destructive">
-                {p.filename}: {p.error}
-              </p>
-            ))}
+            <UploadErrors errors={errors} onDismiss={dismissError} />
           </div>
         ) : null}
       </div>
@@ -485,7 +503,7 @@ export function UploadDropZone({
           Upload a document
         </span>
         <span className="mt-1 block text-xs text-muted-foreground">
-          PDF, DOCX, PPTX, XLSX, CSV, TXT, MD…
+          PDF, DOC, DOCX, PPTX, XLSX, CSV, TXT, MD…
         </span>
       </button>
       {fileInput}
@@ -526,11 +544,7 @@ export function UploadDropZone({
       ))}
 
       {/* Errors */}
-      {errors.map((p) => (
-        <p key={p.filename} role="alert" className="text-[11px] text-destructive">
-          {p.filename}: {p.error}
-        </p>
-      ))}
+      <UploadErrors errors={errors} onDismiss={dismissError} />
 
       {/* Summary */}
       {done > 0 && active.length === 0 && errors.length === 0 && (

@@ -1,8 +1,10 @@
 """GET /api/tools — unauthenticated tool catalog for the Skill Studio picker.
 
-Returns the user-selectable tools from backend/adk/tools.py TOOL_CATALOG so the
-Studio form can render a checklist (label + one-line description) instead of a
-free-text, comma-separated list of internal tool names.
+Returns the user-selectable tools this deployment offers — backend/adk/tools.py
+TOOL_CATALOG minus the packs it hasn't enabled and the tools whose service it
+doesn't run (adk/tool_availability.py) — so the Studio form can render a
+checklist (label + one-line description) instead of a free-text,
+comma-separated list of internal tool names.
 
 No auth required: the catalog is not sensitive (it's the same list a skill
 author would otherwise type by hand).
@@ -19,7 +21,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from adk.tools import TOOL_CATALOG
+from adk.tool_availability import offered_catalog
 
 router = APIRouter(prefix="/api", tags=["tools"])
 
@@ -48,7 +50,7 @@ async def list_tools(request: Request) -> ToolsResponse:
             user = await get_current_user(request)
         except HTTPException:
             user = None  # bad/foreign credentials: fall back to the public catalog
-    entries = TOOL_CATALOG
+    entries = offered_catalog()
     if user is not None:
-        entries = [e for e in TOOL_CATALOG if can_use_tool(user.email, user.domain, e["name"])]
+        entries = [e for e in entries if can_use_tool(user.email, user.domain, e["name"])]
     return ToolsResponse(tools=[ToolInfo(**entry) for entry in entries])

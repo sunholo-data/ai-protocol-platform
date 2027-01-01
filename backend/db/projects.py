@@ -67,6 +67,8 @@ DOC_FIELDS = (
     "originalFilename",
     "sourceFormat",
     "parseStatus",
+    "parseError",
+    "blockCount",
     "folderId",
     "source",
     "createdAt",

@@ -3,7 +3,7 @@
  *
  * The 2026-11-03 UI audit (step 4) set the rule: "nothing below 11px outside
  * the document thumbnails". This test makes it a rule a machine keeps rather
- * than one a reviewer has to remember. Ported from the AIPLA fork, where the
+ * than one a reviewer has to remember. Ported from the education fork, where the
  * same audit found ~50 instances.
  *
  * Exceptions are listed by file with a reason. Keep the list short: a new entry

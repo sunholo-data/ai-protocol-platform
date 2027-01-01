@@ -776,3 +776,71 @@ class TestLatencyTrackerBinding:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+# ---------------------------------------------------------------------------
+# Drive pre-flight on the ACTION-TRIGGERED path (the second
+# agent-build site, historically the one that gets forgotten).
+# ---------------------------------------------------------------------------
+
+
+class TestGoogleDrivePreflight:
+    def _drive_agent(self):
+        from google.adk.agents import LlmAgent
+
+        from tools.mcp import registry
+
+        toolset = registry._build_toolset(
+            "google-drive",
+            {
+                "url": "https://drivemcp.googleapis.com/mcp/v1",
+                "auth": {"mode": "per_user_google_oauth"},
+                "tool_filter": ["search_files"],
+            },
+        )
+        return LlmAgent(name="drive_search", model="gemini-2.5-flash", tools=[toolset])
+
+    def _run(self, monkeypatch, status: str):
+        from integrations.google_oauth.broker import ConnectionState, token_broker
+        from integrations.google_oauth.products import DRIVE_READONLY
+
+        monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "client")  # Google configured: the Drive product is on
+        monkeypatch.delenv("GOOGLE_WORKSPACE_PRODUCTS", raising=False)
+
+        async def ensure_fresh(_uid):
+            return ConnectionState(status, frozenset({DRIVE_READONLY}) if status == "connected" else frozenset())
+
+        monkeypatch.setattr(token_broker, "ensure_fresh", ensure_fresh)
+        patches = _patches()
+        with (
+            patches[0] as mock_get_index,
+            patches[1] as mock_shared_skill,
+            patches[2] as mock_route_skill,
+            patches[3] as mock_get_svc,
+            patches[4] as mock_resolve,
+            patches[5] as _mock_build,
+            patches[6] as mock_stream,
+        ):
+            mock_get_index.return_value = _make_index()
+            skill = _make_skill(a2ui_config=_OPTED_IN_A2UI)
+            mock_shared_skill.get_skill.return_value = skill
+            mock_route_skill.get_skill.return_value = skill
+            mock_get_svc.return_value = _mock_session_service()
+            mock_resolve.return_value = self._drive_agent()
+
+            resp = _make_client("viewer").post(URL, json=_HAPPY_BODY)
+            return resp, _parse_sse(resp.text), mock_stream
+
+    def test_not_connected_user_gets_the_prompt_and_the_agent_never_runs(self, monkeypatch):
+        resp, events, mock_stream = self._run(monkeypatch, "not_connected")
+
+        assert resp.status_code == 200
+        mock_stream.assert_not_called()
+        assert events[0]["type"] == "RUN_STARTED"
+        assert events[-1]["type"] == "RUN_FINISHED"
+        assert any("](/settings)" in e.get("delta", "") for e in events)
+
+    def test_connected_user_runs_the_agent(self, monkeypatch):
+        _resp, _events, mock_stream = self._run(monkeypatch, "connected")
+
+        mock_stream.assert_called_once()

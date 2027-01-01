@@ -24,11 +24,11 @@ def test_synced_prefixes_keeps_github_sources_and_names_their_project():
     ]
     with (
         patch("sources.synced_folders.store.list_user_sources", return_value=sources),
-        patch("sources.synced_folders.projects_db.get_project", return_value={"name": "AIPLA"}) as get_project,
+        patch("sources.synced_folders.projects_db.get_project", return_value={"name": "Alpha"}) as get_project,
     ):
         out = synced_prefixes("mark")
     assert [(e["prefix"], e["projectName"], e["sourceId"]) for e in out] == [
-        ("docs", "AIPLA", "s1"),
-        ("notes", "AIPLA", "s4"),
+        ("docs", "Alpha", "s1"),
+        ("notes", "Alpha", "s4"),
     ]
     get_project.assert_called_once_with("mark", "p1")

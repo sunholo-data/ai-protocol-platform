@@ -77,7 +77,7 @@ was written to prevent.
 
 - **Confidentiality** — the failure mode is publishing third parties'
   confidential material. It has already happened twice.
-- **Forks** — the internal-tools fork and AIPLA carry a combined ~70-entry friction log, and
+- **Forks** — the internal-tools fork and the education fork carry a combined ~70-entry friction log, and
   the deploy-tier half of it has no upstream that can fix it.
 - **Us** — every refresh is a manual sweep the gates cannot replace ("a green
   gate is necessary, not sufficient" is written into the publish skill).
@@ -176,7 +176,7 @@ from source and adds only customer content.
       │  deploy/**)  │                               │
       ▼              ▼                               ▼
  sunholo-data/   sunholo-data/ai-protocol-platform          client-collective/the internal-tools fork
- ai-protocol-    (this repo — customer ONE)    cphu/aipla-app
+ ai-protocol-    (this repo — customer ONE)    education fork
  platform                                      (commercial forks: need deploy/)
  (public)
       │
@@ -487,7 +487,7 @@ Pure moves plus one new script. No logic change.
 - [ ] Document the supported refresh path (`git merge upstream/dev`) in the
       public README — the internal-tools fork's Appendix A, promoted from workaround to
       contract
-- [ ] the internal-tools fork + AIPLA re-point at a real upstream remote; triage their open
+- [ ] the internal-tools fork + the education fork re-point at a real upstream remote; triage their open
       entries against the new deploy tier
 
 ## Migration & Rollout
@@ -573,7 +573,7 @@ full manual sweep on every refresh.
 - [ ] This repo merges from `upstream/dev` with no content conflicts on a
       no-op sync
 - [ ] `sunholo-voight-kampff` has write access to both upstream repos
-- [ ] the internal-tools fork + AIPLA can `git merge upstream/dev` against real ancestry
+- [ ] the internal-tools fork + the education fork can `git merge upstream/dev` against real ancestry
 - [ ] Backend + frontend suites pass in the published tree
 
 ## Open Questions
@@ -585,7 +585,7 @@ full manual sweep on every refresh.
    costs. The alternative — laptop-only public tier — is cleaner but strands
    existing OSS forks that already deploy.
 2. **Do commercial forks consume `platform-source` (private, with `deploy/`) or
-   the public repo?** the internal-tools fork and AIPLA both need the deploy tier, which is the
+   the public repo?** the internal-tools fork and the education fork both need the deploy tier, which is the
    commercial value-add. This is a licensing decision, not a technical one.
    Question 3 makes the technical half free — access is granted inside
    `sunholo-data` and reaches nothing of Aitana's — so what remains is purely
@@ -617,4 +617,4 @@ full manual sweep on every refresh.
   — LOCAL_MODE, what makes the public tier laptop-runnable
 - `client-collective/the internal-tools fork`: `docs/upstream-feedback.md` (#1–#11),
   `docs/upstream-feedback-v6.20.0.md` (#12–#26) — the evidence base
-- `cphu-aipla-app`: `docs/upstream-feedback.md` — the sibling 47-entry log
+- `docs/upstream-feedback.md` — the sibling 47-entry log

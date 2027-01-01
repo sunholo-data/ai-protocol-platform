@@ -9,6 +9,32 @@ will see, and the steps.
 
 ---
 
+## 2027-01-01 — One access check for documents and stored files
+
+**Affected:** every fork that uses document import, the contract tools or
+`list_bucket_documents`, reads `/api/skills/marketplace`, or opens the API docs
+pages on Cloud Run.
+
+**What changes when you merge**
+- Document import, `extract_ppa_clauses`, `compare_ppa_contracts`,
+  `map_ppa_obligations` and `list_bucket_documents` now apply the file browser's
+  access rules, before any saved result is used. A user can read their own and
+  shared documents, their tenant's documents bucket, and registered buckets that
+  are open to them. Anything else is refused.
+- `/api/skills/marketplace` returns a fixed list of public fields. Instructions,
+  the owner's email and the greeting are no longer included.
+- On Cloud Run, `/openapi.json`, `/docs` and `/redoc` need an admin login. They
+  stay open locally.
+
+**What to do**
+1. If a tool reads a bucket other than the tenant's own, register it as a bucket
+   config with the right access and `allowed_domains`.
+2. If your fork has its own tool that takes a document id or a `gs://` address,
+   call `tools.documents.source_access.source_access_error` before reading
+   anything, caches included.
+3. If a script fetches `/openapi.json` from a deployed service, give it an admin
+   login or point it at a local server.
+
 ## 2026-12-31 — Firestore rules need a verified email; `/a2a` needs a login everywhere
 
 **Affected:** every fork that deploys `firestore.rules` or serves `/a2a`.

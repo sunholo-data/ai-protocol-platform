@@ -179,6 +179,34 @@ class SkillResponse(BaseModel):
         return cls.model_validate(data)
 
 
+class MarketplaceSkill(BaseModel):
+    """What the unauthenticated marketplace shows: enough to list and link a skill.
+
+    An allowlist on purpose. A field added to ``SkillResponse`` must not become
+    public by default, as the instructions and the owner's email once did.
+    """
+
+    skill_id: str = Field(alias="skillId")
+    owner_id: str = Field(alias="ownerId")  # part of the skill's friendly URL
+    slug: str | None = None
+    name: str
+    display_name: str = Field(alias="displayName")
+    description: str
+    avatar: str = ""
+    tags: list[str] = Field(default_factory=list)
+    featured: bool = False
+    locales: dict[str, dict[str, str]] = Field(default_factory=dict)
+
+    model_config = {"populate_by_name": True}
+
+    @classmethod
+    def from_config(cls, config: SkillConfig) -> MarketplaceSkill:
+        public = cls.model_validate(config.model_dump(by_alias=True))
+        shown = {"display_name", "description"}
+        public.locales = {lang: {k: v for k, v in text.items() if k in shown} for lang, text in public.locales.items()}
+        return public
+
+
 def _fill_welcome_buckets(resp: SkillResponse, user: User) -> SkillResponse:
     """Fill empty welcome-library buckets — VIEWER-INDEPENDENTLY when the skill
     declares whose library it is.
@@ -346,11 +374,11 @@ def list_skills(
     return [SkillResponse.from_config(c, access) for c in visible]
 
 
-@router.get("/marketplace", response_model=list[SkillResponse])
+@router.get("/marketplace", response_model=list[MarketplaceSkill])
 def list_marketplace(limit: int = Query(50, le=200)) -> Any:
     """List public skills for the marketplace. **Intentionally unauthenticated.**"""
     configs = skill_config.list_marketplace(limit=limit)
-    return [SkillResponse.from_config(c) for c in configs]
+    return [MarketplaceSkill.from_config(c) for c in configs]
 
 
 @router.get("/by-slug/{owner_id}/{slug}", response_model=SkillResponse)

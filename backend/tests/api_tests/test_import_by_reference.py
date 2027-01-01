@@ -35,6 +35,35 @@ def client() -> TestClient:
     return TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def _own_bucket(monkeypatch):
+    """The caller's tenant bucket is the one these cases import from."""
+    monkeypatch.setattr("buckets.routes.resolve_documents_bucket", lambda _user: _GS_BUCKET)
+
+
+def test_another_tenants_bucket_is_refused_before_any_lookup_or_parse(client: TestClient):
+    with (
+        patch("buckets.routes.bucket_config.find_by_gcs_name", return_value=None),
+        patch("tools.documents.import_by_reference.query_documents") as query,
+        patch("tools.documents.import_by_reference._run_parse") as run_parse,
+    ):
+        resp = client.post(
+            "/api/documents/import-by-reference", json={"bucket": "other-tenant-bucket", "object": "contract.pdf"}
+        )
+    assert resp.status_code == 403
+    query.assert_not_called()
+    run_parse.assert_not_called()
+
+
+def test_operator_config_in_the_own_bucket_is_refused(client: TestClient):
+    with patch("tools.documents.import_by_reference._run_parse") as run_parse:
+        resp = client.post(
+            "/api/documents/import-by-reference", json={"bucket": _GS_BUCKET, "object": "config/service.yaml"}
+        )
+    assert resp.status_code == 403
+    run_parse.assert_not_called()
+
+
 def _body() -> dict:
     return {"bucket": _GS_BUCKET, "object": _GS_OBJECT, "skillId": "demo-ppa-expert"}
 

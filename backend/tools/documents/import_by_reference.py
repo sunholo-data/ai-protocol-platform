@@ -35,6 +35,7 @@ from auth import User, get_current_user
 from db.firestore import query_documents
 from skills.platform import PLATFORM_OWNER_UID
 from tools.documents.block_store import load_blocks
+from tools.documents.source_access import assert_storage_readable
 
 from .upload import (
     _COLLECTION,
@@ -96,6 +97,9 @@ async def import_by_reference(
     ``gs://{bucket}/{object}``.
     """
     gs_url = f"gs://{req.bucket}/{req.object}"
+
+    # The parse runs as the service account, which can read other tenants' files.
+    await asyncio.to_thread(assert_storage_readable, user, req.bucket, req.object)
 
     # L2 — self-dedup. Same user has already imported this gs://, AND the
     # cached record is healthy ("parsed" status)? Stale records left from

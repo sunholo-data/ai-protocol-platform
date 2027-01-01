@@ -29,13 +29,23 @@ def test_is_admin_uses_only_the_group_tag():
     assert "||" not in body
 
 
-def test_identity_requires_a_verified_email():
-    match = re.search(r"function isIdentified\(\)\s*\{(.*?)\}", _code(), re.DOTALL)
-    assert match, "isIdentified() not found in firestore.rules"
-    assert "request.auth.token.email_verified == true" in match.group(1)
+def _function(name: str) -> str:
+    match = re.search(rf"function {name}\([^)]*\)\s*\{{(.*?)\n    \}}", _code(), re.DOTALL)
+    assert match, f"{name}() not found in firestore.rules"
+    return match.group(1)
 
 
-def test_email_domain_is_compared_exactly_not_as_a_pattern():
-    """`matches()` takes a regex, so the dots in a stored domain match any character."""
-    assert "token.email.matches(" not in _code()
-    assert "token.email.split('@')[1] == ac.domain" in _code()
+def test_an_email_counts_only_when_verified():
+    assert "request.auth.token.email_verified == true" in _function("isIdentified")
+
+
+def test_every_use_of_the_email_goes_through_is_identified():
+    uses = [line.strip() for line in _code().splitlines() if re.search(r"token\.email\b", line)]
+    allowed = _function("isIdentified") + _function("canAccessResource")
+    assert uses and all(use in allowed for use in uses)
+    assert "isIdentified() &&" in _function("canAccessResource")
+
+
+def test_domain_match_is_exact_not_a_pattern():
+    assert ".matches(" not in _function("canAccessResource")
+    assert "token.email.split('@')[1] == ac.domain" in _function("canAccessResource")

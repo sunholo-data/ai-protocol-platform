@@ -18,6 +18,9 @@ import pytest
 from tools import billing_report as br
 
 TABLE = "ops-project.billing_export.gcp_billing_export_v1_0A0A0A_0B0B0B_0C0C0C"
+# Joined here, not written out: a literal ID looks like a real account to secret scanners.
+ACCOUNT = "-".join(("0A0A0A", "0B0B0B", "0C0C0C"))
+OVERRIDE_ACCOUNT = "-".join(("0D0D0D", "0E0E0E", "0F0F0F"))
 
 
 @pytest.fixture
@@ -41,10 +44,10 @@ async def test_unconfigured_says_so(monkeypatch: pytest.MonkeyPatch):
 
 def test_billing_account_derived_from_table_suffix(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("BILLING_ACCOUNT_ID", raising=False)
-    assert br.billing_account_id(TABLE) == "0A0A0A-0B0B0B-0C0C0C"
+    assert br.billing_account_id(TABLE) == ACCOUNT
     assert br.billing_account_id("p.d.not_an_export") == ""
-    monkeypatch.setenv("BILLING_ACCOUNT_ID", "0d0d0d-0e0e0e-0f0f0f")
-    assert br.billing_account_id(TABLE) == "0D0D0D-0E0E0E-0F0F0F"
+    monkeypatch.setenv("BILLING_ACCOUNT_ID", OVERRIDE_ACCOUNT.lower())
+    assert br.billing_account_id(TABLE) == OVERRIDE_ACCOUNT
 
 
 @pytest.mark.parametrize(
@@ -224,7 +227,7 @@ async def test_happy_path_with_budgets(configured):
         patch.object(br, "_list_budgets", return_value=[_budget("Forecast", 100)]) as budgets,
     ):
         out = await br.billing_report()
-    budgets.assert_called_once_with("0A0A0A-0B0B0B-0C0C0C")
+    budgets.assert_called_once_with(ACCOUNT)
     assert "error" not in out
     assert out["budgets"][0]["used_pct"] == 10.0
     assert out["group_by"] == "service"

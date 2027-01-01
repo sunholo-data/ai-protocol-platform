@@ -17,6 +17,7 @@ workspace surface (M3 frontend), with click-to-explain via surface-action.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -24,6 +25,7 @@ import os
 from google.adk.tools import ToolContext
 
 from tools.document_identity import identity_mismatch, resolve_filename
+from tools.documents.source_access import source_access_error
 from tools.extract_ppa_clauses import (
     cache_variant_suffix,
     clause_cache_key,
@@ -169,6 +171,21 @@ async def compare_ppa_contracts(
     subset_error = validate_clause_subset(clauses)
     if subset_error:
         return json.dumps({"error": subset_error, "left_doc_id": left_id, "right_doc_id": right_id})
+
+    # Before the cache read below: a cached comparison carries both contracts' clauses.
+    for side, side_doc_id, side_gs_url in (
+        ("left", left_doc_id, left_gs_url),
+        ("right", right_doc_id, right_gs_url),
+    ):
+        access_error = await asyncio.to_thread(
+            source_access_error,
+            doc_id=normalize_doc_id(side_doc_id) if side_doc_id else None,
+            gs_url=side_gs_url,
+            tool_context=tool_context,
+        )
+        if access_error:
+            failed = _ExtractionError({"error": access_error, "doc_id": side_doc_id or side_gs_url})
+            return _error(failed, left_id, right_id, side=side)
 
     # Cache read: the comparison is deterministic per (left_id, right_id) pair of
     # immutable docs, so return a previously-computed comparison WITHOUT

@@ -54,6 +54,15 @@ from tools.schemas.ppa_obligations import (
     business_days_to_calendar,
 )
 
+
+@pytest.fixture(autouse=True)
+def _caller_may_read_everything(monkeypatch):
+    """These cases are about mapping; who may read a document is
+    covered, unpatched, in test_document_source_access.py."""
+    monkeypatch.setattr("tools.map_ppa_obligations.source_access_error", lambda **_kw: None)
+    monkeypatch.setattr("tools.extract_ppa_clauses.source_access_error", lambda **_kw: None)
+
+
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "ppa_obligations"
 M1_PAYLOAD_PATH = (
     Path(__file__).parents[3]

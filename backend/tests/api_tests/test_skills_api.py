@@ -141,6 +141,22 @@ def test_list_marketplace(client):
         resp = client.get("/api/skills/marketplace")
         assert resp.status_code == 200
         assert len(resp.json()) == 1
+        assert set(resp.json()[0]) == {
+            "skillId", "ownerId", "slug", "name", "displayName", "description", "avatar", "tags", "featured", "locales",
+        }  # fmt: skip
+
+
+def test_marketplace_hides_instructions_owner_email_and_greeting(client):
+    config = _make_config(
+        instructions="internal prompt",
+        ownerEmail="owner@example.com",
+        locales={"da": {"display_name": "Navn", "description": "Tekst", "initial_message": "intern hilsen"}},
+    )
+    with patch("skills.routes.skill_config.list_marketplace", return_value=[config]):
+        resp = client.get("/api/skills/marketplace")
+    assert resp.json()[0]["locales"] == {"da": {"display_name": "Navn", "description": "Tekst"}}
+    for private in ("internal prompt", "owner@example.com", "intern hilsen"):
+        assert private not in resp.text
 
 
 # === GET /api/skills/{skill_id} ===
